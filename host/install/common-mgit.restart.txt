@@ -2,5 +2,17 @@
 
 sysrc forgejo_enable=YES
 
+# Forgejo runs as git and saves its generated secrets into app.ini
+chown -R git:git /usr/local/etc/forgejo/conf
+
+# the synced app.ini carries TBD for INTERNAL_TOKEN, and Forgejo does not generate that one
+if grep -q -E '^INTERNAL_TOKEN[[:space:]]*=[[:space:]]*TBD$' /usr/local/etc/forgejo/conf/app.ini ; then
+	internalToken="$( forgejo generate secret INTERNAL_TOKEN )"
+	iniTemp="$( mktemp /usr/local/etc/forgejo/conf/app.ini.XXXXXX )"
+	awk -v tokenValue="$internalToken" '/^INTERNAL_TOKEN[ \t]*=[ \t]*TBD$/ { print "INTERNAL_TOKEN = " tokenValue; next; } { print; }' /usr/local/etc/forgejo/conf/app.ini > "$iniTemp"
+	cat "$iniTemp" > /usr/local/etc/forgejo/conf/app.ini
+	rm -f "$iniTemp"
+fi
+
 # FORGEJO_RESTART_DONE to prevent deploy script hanging
 (service forgejo restart 2>&1 < /dev/null; echo "FORGEJO_RESTART_DONE") | sed '/FORGEJO_RESTART_DONE/q'
