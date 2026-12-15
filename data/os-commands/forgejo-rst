@@ -1,0 +1,148 @@
+#!/bin/sh
+
+# Forgejo RST management command.
+# Runs on the Forgejo server via ShellTo (SSH key = authorization).
+#
+# Admin password is cached per SSH session in /tmp/.forgejo-rst-PPID.
+# First call in a session sets the password; subsequent calls reuse it.
+# Write ops (create/delete/rotate/sync) rotate the password and update cache.
+#
+# Config: /usr/local/etc/forgejo/conf/rst.env  (deployed, not secret)
+#
+# Usage:
+#   forgejo-rst [--user USERNAME] list|audit|sync|create|check|rotate|rotate-all|delete|where ...
+
+_CONF="/usr/local/etc/forgejo/conf/rst.env"
+[ -f "$_CONF" ] || { printf 'ERROR: %s not found — run deploy first\n' "$_CONF" >&2; exit 1; }
+. "$_CONF"
+
+PY=$(command -v python3.11 || command -v python3.12 || command -v python3.13 || command -v python3 || command -v python) \
+    || { printf 'ERROR: python3 not found\n' >&2; exit 1; }
+
+# ── per-session admin password cache ─────────────────────────────────────────
+# PPID = PID of the shell that ran this command (constant for the SSH session).
+_SESS_FILE="/tmp/.forgejo-rst-${PPID}"
+
+_ADMIN_PASS=""
+[ -f "$_SESS_FILE" ] && _ADMIN_PASS=$(cat "$_SESS_FILE" 2>/dev/null)
+
+if [ -z "$_ADMIN_PASS" ]; then
+    _ADMIN_PASS=$(openssl rand -hex 24)
+    su -m git -c \
+        "FORGEJO_CUSTOM=/usr/local/etc/forgejo \
+         /usr/local/sbin/forgejo admin user change-password \
+         --username '${FORGEJO_ADMIN_USER}' --password '${_ADMIN_PASS}' \
+         --must-change-password=false" > /dev/null 2>&1 \
+        || { printf 'ERROR: failed to set admin password\n' >&2; exit 1; }
+    printf '%s' "$_ADMIN_PASS" > "$_SESS_FILE"
+    chmod 600 "$_SESS_FILE"
+
+    # spawn background watcher: when parent shell exits, rotate password and clean up
+    _WATCH_ADMIN_USER="$FORGEJO_ADMIN_USER"
+    _WATCH_SESS_FILE="$_SESS_FILE"
+    _WATCH_PPID="$PPID"
+    (
+        while kill -0 "$_WATCH_PPID" 2>/dev/null; do sleep 5; done
+        rm -f "$_WATCH_SESS_FILE"
+        su -m git -c \
+            "FORGEJO_CUSTOM=/usr/local/etc/forgejo \
+             /usr/local/sbin/forgejo admin user change-password \
+             --username '${_WATCH_ADMIN_USER}' --password '$(openssl rand -hex 32)' \
+             --must-change-password=false" > /dev/null 2>&1 || true
+    ) &
+fi
+
+# ── generate ephemeral admin token ────────────────────────────────────────────
+_TOKEN_NAME="rst-session-$$"
+FORGEJO_TOKEN=$(su -m git -c \
+    "FORGEJO_CUSTOM=/usr/local/etc/forgejo \
+     /usr/local/sbin/forgejo admin user generate-access-token \
+     --username '${FORGEJO_ADMIN_USER}' \
+     --token-name '${_TOKEN_NAME}' \
+     --scopes 'write:user,read:user' \
+     --raw 2>/dev/null") \
+    || { printf 'ERROR: failed to generate session token (need root)\n' >&2; exit 1; }
+
+[ -n "$FORGEJO_TOKEN" ] \
+    || { printf 'ERROR: empty token — forgejo CLI returned nothing\n' >&2; exit 1; }
+
+# ── collect token ID + clean up stale rst-session-* via BasicAuth ────────────
+_TOKEN_LIST=$(curl -sS \
+    -H "Authorization: token ${FORGEJO_TOKEN}" \
+    "${FORGEJO_API}/users/${FORGEJO_ADMIN_USER}/tokens" 2>/dev/null)
+
+_TOKEN_ID=$(printf '%s' "$_TOKEN_LIST" | TOKEN_NAME="$_TOKEN_NAME" $PY -c "
+import json, sys, os
+n = os.environ['TOKEN_NAME']
+for t in json.load(sys.stdin):
+    if t['name'] == n: print(t['id']); break
+" 2>/dev/null)
+
+# delete stale rst-session-* from previous crashed runs (BasicAuth)
+printf '%s' "$_TOKEN_LIST" | TOKEN_NAME="$_TOKEN_NAME" $PY -c "
+import json, sys, os
+cur = os.environ['TOKEN_NAME']
+for t in json.load(sys.stdin):
+    if t['name'].startswith('rst-session-') and t['name'] != cur:
+        print(t['id'])
+" 2>/dev/null | while read -r _stale_id; do
+    curl -sS -X DELETE \
+        -u "${FORGEJO_ADMIN_USER}:${_ADMIN_PASS}" \
+        "${FORGEJO_API}/users/${FORGEJO_ADMIN_USER}/tokens/${_stale_id}" \
+        > /dev/null 2>&1 || true
+done
+
+# ── detect if command needs bot password (RST write operations) ───────────────
+_CMD="" _PASS_USER="$FORGEJO_USER" _prev=""
+for _a; do
+    [ "$_prev" = "--user" ] && _PASS_USER="$_a"
+    case "$_a" in create|delete|rotate|rotate-all|sync) _CMD="$_a" ;; esac
+    _prev="$_a"
+done
+
+# ── set ephemeral bot password for write ops ──────────────────────────────────
+_needs_write=0
+case "$_CMD" in create|delete|rotate|rotate-all|sync)
+    _needs_write=1
+    FORGEJO_PASS=$(openssl rand -hex 24)
+    su -m git -c \
+        "FORGEJO_CUSTOM=/usr/local/etc/forgejo \
+         /usr/local/sbin/forgejo admin user change-password \
+         --username '${_PASS_USER}' --password '${FORGEJO_PASS}' \
+         --must-change-password=false" > /dev/null 2>&1 \
+        || { printf 'ERROR: failed to set temp password for %s\n' "$_PASS_USER" >&2; exit 1; }
+    # if admin == bot user, update session cache with new password
+    [ "$_PASS_USER" = "$FORGEJO_ADMIN_USER" ] && {
+        _ADMIN_PASS="$FORGEJO_PASS"
+        printf '%s' "$_ADMIN_PASS" > "$_SESS_FILE"
+    }
+    ;; esac
+
+export FORGEJO_URL FORGEJO_API FORGEJO_TOKEN FORGEJO_USER FORGEJO_PASS DATA_PATH
+
+# ── run command (NOT exec — cleanup must fire after) ──────────────────────────
+sh /usr/local/sbin/forgejo-rst.sh "$@"
+_RC=$?
+
+# ── rotate bot password after write ops; update session cache ─────────────────
+if [ "$_needs_write" = 1 ]; then
+    _NEW_PASS=$(openssl rand -hex 24)
+    su -m git -c \
+        "FORGEJO_CUSTOM=/usr/local/etc/forgejo \
+         /usr/local/sbin/forgejo admin user change-password \
+         --username '${_PASS_USER}' --password '${_NEW_PASS}' \
+         --must-change-password=false" > /dev/null 2>&1 || true
+    [ "$_PASS_USER" = "$FORGEJO_ADMIN_USER" ] && {
+        _ADMIN_PASS="$_NEW_PASS"
+        printf '%s' "$_ADMIN_PASS" > "$_SESS_FILE"
+    }
+fi
+
+# ── delete session token via BasicAuth ───────────────────────────────────────
+[ -n "$_TOKEN_ID" ] && \
+    curl -sS -X DELETE \
+        -u "${FORGEJO_ADMIN_USER}:${_ADMIN_PASS}" \
+        "${FORGEJO_API}/users/${FORGEJO_ADMIN_USER}/tokens/${_TOKEN_ID}" \
+        > /dev/null 2>&1 || true
+
+exit $_RC

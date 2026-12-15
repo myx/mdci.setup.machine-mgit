@@ -1,0 +1,23 @@
+Name: setup.machine-mgit
+Requires: \
+	standard/setup.machine-freebsd \
+	standard/setup.feature-myx.common \
+
+Provides: \
+	standard/setup.machine-mgit \
+	\
+	image-install:exec-update-before:host/install/common-mgit.install.txt \
+	image-install:exec-update-after:host/install/common-mgit.restart.txt \
+	\
+	image-prepare:sync-source-files:**:data/forgejo-conf:forgejo-conf \
+	image-install:deploy-sync-files:forgejo-conf:/usr/local/etc/forgejo/conf \
+	\
+	image-prepare:sync-source-files:**:data/forgejo-data:forgejo-data \
+	image-install:deploy-sync-files:forgejo-data:/usr/local/etc/forgejo/data \
+	\
+	image-install:context-variable:FREEBSD_PKG_LATEST:define:YES \
+
+Keywords: \
+	mgit \
+	mgit-machine \
+	forgejo \

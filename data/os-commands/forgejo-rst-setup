@@ -1,0 +1,75 @@
+#!/bin/sh
+
+# Smoke-test for Forgejo RST management setup.
+# Run after first deploy to verify everything works.
+#
+# No credentials are stored — both admin Bearer and user passwords
+# are generated ephemerally via forgejo CLI on each invocation.
+#
+# Usage:
+#   forgejo-rst-setup
+
+set -e
+
+_CONF="/usr/local/etc/forgejo/conf/rst.env"
+[ -f "$_CONF" ] || { printf 'ERROR: %s not found — run deploy first\n' "$_CONF" >&2; exit 1; }
+. "$_CONF"
+
+PY=$(command -v python3.11 || command -v python3.12 || command -v python3.13 || command -v python3 || command -v python) \
+    || { printf 'ERROR: python3 not found\n' >&2; exit 1; }
+
+# Clean up legacy credential directory if present
+_SEC="/usr/local/etc/forgejo-rst"
+if [ -d "$_SEC" ]; then
+    rm -f "${_SEC}/admin-token" "${_SEC}/bot-pass"
+    rmdir "$_SEC" 2>/dev/null || true
+    printf '==> removed legacy %s (no longer needed)\n' "$_SEC" >&2
+fi
+
+# Smoke test 1: admin token generation
+printf '==> smoke test: generate-access-token for %s\n' "${FORGEJO_ADMIN_USER}" >&2
+_test_name="rst-setup-test-$$"
+_tok=$(su -m git -c \
+    "FORGEJO_CUSTOM=/usr/local/etc/forgejo \
+     /usr/local/sbin/forgejo admin user generate-access-token \
+     --username '${FORGEJO_ADMIN_USER}' \
+     --token-name '${_test_name}' \
+     --raw 2>/dev/null") || true
+[ -n "$_tok" ] \
+    && printf '    OK — generate-access-token works\n' >&2 \
+    || { printf '    FAIL — check forgejo CLI and FORGEJO_ADMIN_USER in rst.env\n' >&2; exit 1; }
+
+# Clean up test token
+_tid=$(curl -sS -H "Authorization: token ${_tok}" \
+    "${FORGEJO_API}/users/${FORGEJO_ADMIN_USER}/tokens" 2>/dev/null | \
+    TOKEN_NAME="${_test_name}" $PY -c "
+import json, sys, os
+n = os.environ['TOKEN_NAME']
+for t in json.load(sys.stdin):
+    if t['name'] == n: print(t['id']); break
+" 2>/dev/null) || true
+[ -n "$_tid" ] && curl -sS -X DELETE \
+    -H "Authorization: token ${_tok}" \
+    "${FORGEJO_API}/users/${FORGEJO_ADMIN_USER}/tokens/${_tid}" \
+    > /dev/null 2>&1 || true
+
+# Smoke test 2: change-password for bot user
+printf '==> smoke test: change-password for %s\n' "${FORGEJO_USER}" >&2
+_tmp_pass=$(openssl rand -hex 24)
+su -m git -c \
+    "FORGEJO_CUSTOM=/usr/local/etc/forgejo \
+     /usr/local/sbin/forgejo admin user change-password \
+     --username '${FORGEJO_USER}' --password '${_tmp_pass}' \
+     --must-change-password=false" \
+    && printf '    OK — change-password works\n' >&2 \
+    || { printf '    FAIL — check FORGEJO_USER in rst.env and that user exists\n' >&2; exit 1; }
+
+# Immediately rotate to unknown random (so tmp_pass is never long-lived)
+su -m git -c \
+    "FORGEJO_CUSTOM=/usr/local/etc/forgejo \
+     /usr/local/sbin/forgejo admin user change-password \
+     --username '${FORGEJO_USER}' --password '$(openssl rand -hex 32)' \
+     --must-change-password=false" \
+    > /dev/null 2>&1 || true
+
+printf '\n==> all checks passed — run: forgejo-rst list\n' >&2

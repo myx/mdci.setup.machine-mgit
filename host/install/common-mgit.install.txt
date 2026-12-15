@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -ex
+
+# regular checks
+test `id -u` != 0 && echo 'ERROR: Must be root!' >&2 && exit 1
+which myx.common > /dev/null || ( echo "ERROR: install myx.common first!" >&2 ; exit 1)
+
+test -z "$MDCI_USER" && echo 'ERROR: MDCI_USER not set!' >&2 && exit 1
+test -z "$MDCI_PKEY" && echo 'ERROR: MDCI_PKEY not set!' >&2 && exit 1
+
+# regular setup
+myx.common setup/client # for 'root'
+myx.common setup/server
+myx.common tune/networkProtect
+
+# add NDCI user (usually mdci)
+myx.common lib/installUser "$MDCI_USER" "Charlie Root NDCI"
+myx.common lib/installAuthorizedKey "$MDCI_USER" "$MDCI_PKEY"
+
+# install Forgejo from FreeBSD pkg (www/forgejo-lts -> forgejo15).
+# pkg repo is switched to 'latest' by setup.machine-freebsd (FREEBSD_PKG_LATEST=YES).
+# the package creates the 'git' user, /var/db/forgejo and /usr/local/etc/forgejo.
+pkg install -y git www/forgejo-lts
+
+# let NDCI manage forgejo config/data (app.ini is deploy-synced to /usr/local/etc/forgejo/conf)
+myx.common lib/installUserGroupMembership "$MDCI_USER" "git"
