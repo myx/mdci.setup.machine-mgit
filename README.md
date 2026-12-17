@@ -37,6 +37,19 @@ Declared by the instance project, as `image-install:context-variable:<NAME>:<ope
 | `MDCI_PKEY` | The public key installed for that account. `client.deploy-*` supplies it for a namespace that has one. |
 | `FREEBSD_PKG_LATEST` | Defined here as `YES`, so `www/forgejo-lts` resolves from the `latest` pkg branch. |
 
+## Google sign-in
+
+Users sign in with Google. The restart fragment creates the Forgejo authentication source `Google` once, and updates it on every deploy, through `forgejo admin auth`. A missing setting is reported as a warning, everything else installs, and the Google login fails until the values are set.
+
+| variable | where it is set |
+|---|---|
+| `MGIT_OAUTH_CLIENT_ID` | the instance project, as a `define:` line; the value `TBD` counts as missing |
+| `MGIT_OAUTH_CLIENT_SECRET` | the instance project, as a `define:` line; the value `TBD` counts as missing |
+
+In Google Cloud, create an OAuth client of type Web application with the authorised redirect URI `https://<host>/user/oauth2/Google/callback`. The instance `app.ini` keeps registration closed and turns auto-registration off, so only users that already exist in Forgejo can sign in, and Forgejo links a Google account to an existing user by its e-mail address.
+
+Forgejo's INTERNAL_TOKEN is `TBD` in the instance `app.ini`, and the restart fragment replaces it with a generated secret on every deploy, because the sync restores `TBD`. The conf folder is given to `git` so Forgejo can save its other generated secrets.
+
 ## Commands
 
 On the host, in `/usr/local/sbin`:
