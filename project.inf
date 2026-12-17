@@ -2,6 +2,7 @@ Name: setup.machine-mgit
 Requires: \
 	standard/setup.machine-freebsd \
 	standard/setup.feature-myx.common \
+	standard/setup.feature-monit \
 
 Provides: \
 	standard/setup.machine-mgit \
