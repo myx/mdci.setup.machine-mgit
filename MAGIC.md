@@ -14,9 +14,12 @@
 
 ## MDCI_USER and MDCI_PKEY come from the instance
 
+The heading is the stale wording: the pair comes from the deploy client, not the instance.
+
 - `common-mgit.install.txt` stops with `ERROR: MDCI_USER not set!`, and then with `ERROR: MDCI_PKEY not set!`.
-- No package in this repository defines either. Only `mel/mdci-packages-mel/setup.machine-mvpn` defines `MDCI_USER`, for its own host, and only `client.deploy-mel` imports `MDCI_PKEY`. Both sit in the `mel` namespace.
-- So a host whose sequence supplies no such pair stops at this fragment, and every step after it on that host is skipped.
+- Both values are defined once, in the namespace deploy client project. `client.deploy-mdv` sets `MDCI_USER:define:mdci` and imports `MDCI_PKEY`, and requires `standard/setup.feature-mdci-client`. `deploy.client-dev` also requires `standard/setup.feature-mdci-client`. `client.deploy-mel` sets `MDCI_USER:ensure:mdci` and imports `MDCI_PKEY`.
+- No instance project carries an `MDCI_USER` or `MDCI_PKEY` spec of its own. `setup.instance-mgit.mdv9.net` and `setup.instance-mgit691.mdv9.net` still define `MDCI_USER:define:mdci-bot`, and two DEV instances define their own value. Those are leftovers against the rule.
+- So a host whose sequence supplies no deploy client stops at this fragment, and every step after it on that host is skipped.
 
 ## What the floor collects for it
 
