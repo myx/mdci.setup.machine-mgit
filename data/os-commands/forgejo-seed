@@ -1,0 +1,116 @@
+#!/bin/sh
+
+set -e
+
+if [ -r /usr/local/etc/forgejo/conf/rst.env ] ; then
+	set -a
+	. /usr/local/etc/forgejo/conf/rst.env
+	set +a
+fi
+
+SEED_DATA="${DATA_PATH:-/usr/local/etc/forgejo/data}"
+API="${FORGEJO_API:-http://127.0.0.1:3000/api/v1}"
+ADMIN="${FORGEJO_ADMIN_USER:-dev-bot}"
+ORG="${MGIT_ORG:-dev}"
+HOSTNAME="$( hostname )"
+TOKEN_FILE=/usr/local/etc/forgejo/conf/api-token
+
+[ -s "$SEED_DATA/users.csv" ] || exit 0
+
+command -v jq >/dev/null 2>&1 || {
+	echo "forgejo-seed: ERROR: jq is required" >&2
+	exit 1
+}
+
+waited=0
+while [ "$waited" -lt 60 ] ; do
+	if curl -sS --max-time 2 -o /dev/null "$API/version" 2>/dev/null ; then
+		break
+	fi
+	waited=$((waited + 1))
+	sleep 2
+done
+if [ "$waited" -ge 60 ] ; then
+	echo "forgejo-seed: ERROR: Forgejo did not answer" >&2
+	exit 1
+fi
+
+if [ ! -s "$TOKEN_FILE" ] ; then
+	su -m git -c "forgejo admin user create --username $ADMIN --email $ADMIN@$HOSTNAME --admin --must-change-password=false --random-password --access-token --access-token-name $HOSTNAME-setup --access-token-scopes all --raw" \
+		2>/dev/null | tail -1 | tr -d '\r' > "$TOKEN_FILE" || true
+	chown root:git "$TOKEN_FILE"
+	chmod 640 "$TOKEN_FILE"
+fi
+
+TOKEN="$( cat "$TOKEN_FILE" )"
+if [ -z "$TOKEN" ] ; then
+	echo "forgejo-seed: ERROR: no API token in $TOKEN_FILE" >&2
+	exit 1
+fi
+
+googleSourceId="$( su -m git -c 'forgejo admin auth list --config /usr/local/etc/forgejo/conf/app.ini' | awk -F'\t' '$2 == "Google" { print $1; }' | head -1 )" || true
+
+api_call() {
+	method="$1"
+	url="$2"
+	ok="$3"
+	data="${4-}"
+	if [ -n "$data" ] ; then
+		code="$( curl -sS -o /dev/null -w '%{http_code}' -X "$method" "$url" -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' -d "$data" )" || code=000
+	else
+		code="$( curl -sS -o /dev/null -w '%{http_code}' -X "$method" "$url" -H "Authorization: token $TOKEN" )" || code=000
+	fi
+	case " $ok " in
+		*" $code "*) ;;
+		*)
+			echo "forgejo-seed: ERROR: $method $url returned HTTP $code" >&2
+			exit 1
+		;;
+	esac
+}
+
+{
+	IFS= read -r _
+	while IFS=, read -r username fullname email is_admin google_oauth2_id ; do
+		[ -n "$username" ] || continue
+		admin=false
+		[ "$is_admin" = true ] && admin=true
+		sourceId=0
+		if [ -n "$googleSourceId" ] && [ "$google_oauth2_id" != "null" ] ; then
+			sourceId="$googleSourceId"
+		fi
+		password="$(forgejo generate secret SECRET_KEY | cut -c1-24)"
+		api_call POST "$API/admin/users" "200 201 422" "$(printf '{"username":"%s","full_name":"%s","email":"%s","login_name":"%s","source_id":0,"password":"%s","must_change_password":false,"send_notify":false}' "$username" "$fullname" "$email" "$google_oauth2_id" "$password")"
+		api_call PATCH "$API/admin/users/$username" "200" "$(printf '{"email":"%s","full_name":"%s","login_name":"%s","source_id":%s,"active":true,"admin":%s,"allow_create_organization":%s,"allow_git_hook":%s,"allow_import_local":%s,"must_change_password":false}' "$email" "$fullname" "$google_oauth2_id" "$sourceId" "$admin" "$admin" "$admin" "$admin")"
+	done
+} < "$SEED_DATA/users.csv"
+
+if [ -s "$SEED_DATA/teams.members.csv" ] ; then
+	api_call POST "$API/orgs" "200 201 422" "{\"username\":\"$ORG\",\"visibility\":\"limited\"}"
+	{
+		IFS= read -r _
+		while IFS=, read -r team member ; do
+			[ -n "$team" ] || continue
+			api_call POST "$API/orgs/$ORG/teams" "200 201 422" "{\"name\":\"$team\",\"permission\":\"write\",\"includes_all_repositories\":true,\"units\":[\"repo.code\",\"repo.issues\",\"repo.pulls\"]}"
+			teamJson="$( curl -sS "$API/orgs/$ORG/teams?page=1&limit=99999" -H "Authorization: token $TOKEN" )"
+			teamId="$( printf '%s' "$teamJson" | jq -r --arg name "$team" '.[] | select(.name == $name) | .id' | head -1 )"
+			if [ -z "$teamId" ] ; then
+				echo "forgejo-seed: ERROR: no id for team $team in $ORG" >&2
+				exit 1
+			fi
+			api_call PATCH "$API/teams/$teamId" "200" "{\"name\":\"$team\",\"permission\":\"write\",\"includes_all_repositories\":true,\"units\":[\"repo.code\",\"repo.issues\",\"repo.pulls\"]}"
+			[ -n "$member" ] || continue
+			api_call PUT "$API/teams/$teamId/members/$member" "204 422"
+		done
+	} < "$SEED_DATA/teams.members.csv"
+fi
+
+if [ -s "$SEED_DATA/users.sshkeys.csv" ] ; then
+	{
+		IFS= read -r _
+		while IFS=, read -r username key ; do
+			[ -n "$username" ] || continue
+			api_call POST "$API/admin/users/$username/keys" "200 201 422" "$(printf '{"title":"%s","key":"%s"}' "$HOSTNAME" "$key")"
+		done
+	} < "$SEED_DATA/users.sshkeys.csv"
+fi

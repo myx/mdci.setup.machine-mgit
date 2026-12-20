@@ -50,6 +50,12 @@ In Google Cloud, create an OAuth client of type Web application with the authori
 
 Forgejo's INTERNAL_TOKEN is `TBD` in the instance `app.ini`, and the restart fragment replaces it with a generated secret on every deploy, because the sync restores `TBD`. The conf folder is given to `git` so Forgejo can save its other generated secrets.
 
+## Account seeding
+
+The restart fragment runs `/usr/local/sbin/forgejo-seed` after Forgejo is up. It reads the instance's `users.csv`, `teams.members.csv` and `users.sshkeys.csv` from the deployed data directory. It creates or updates users, applies `is_admin` and the Google login id, resolves each team by its API id, enables all-repository access for the teams, adds team members and installs SSH keys.
+
+`MGIT_ORG` names the organization for team seeding. A host that seeds teams sets it; `mgit001` sets `dev`.
+
 ## Commands
 
 On the host, in `/usr/local/sbin`:

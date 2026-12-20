@@ -27,6 +27,14 @@ The heading is the stale wording: the pair comes from the deploy client, not the
 - `data/forgejo-conf/` and `data/forgejo-data/`: declared here with `**` and filled by the instance. They are two landing directories the floor does not know, so the pair is declared rather than inherited.
 - `www/forgejo-lts` is installed from the `latest` pkg branch, so this package defines `FREEBSD_PKG_LATEST=YES`, which the floor's `0.prepare` step reads. The body's own comment at `common-mgit.install.txt:20` records that pairing.
 
+## Seed import
+
+- `data/os-commands/forgejo-seed` runs from `common-mgit.restart.txt` after Forgejo starts.
+- It reads `users.csv`, `teams.members.csv` and `users.sshkeys.csv` from `DATA_PATH` (from `rst.env`, normally `/usr/local/etc/forgejo/data`).
+- It applies `is_admin`, the Google login id and the Google auth-source id; resolves a team by its API id; sets `includes_all_repositories`; adds team members; adds SSH keys.
+- `MGIT_ORG` names the organization. The mgit001 instance supplies `dev`.
+- The package installs `jq` for the team-id lookup.
+
 ## Where a tenant name does not appear
 
 - No command, variable, file or marker in this package carries a tenant's or a host's name. The generic parts are `git`, `forgejo` and `mgit`. A host name appears only in an instance project's own deploy target.

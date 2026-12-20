@@ -20,7 +20,7 @@ myx.common lib/installAuthorizedKey "$MDCI_USER" "$MDCI_PKEY"
 # install Forgejo from FreeBSD pkg (www/forgejo-lts -> forgejo15).
 # pkg repo is switched to 'latest' by setup.machine-freebsd (FREEBSD_PKG_LATEST=YES).
 # the package creates the 'git' user, /var/db/forgejo and /usr/local/etc/forgejo.
-pkg install -y git www/forgejo-lts
+pkg install -y git www/forgejo-lts jq
 
 # let NDCI manage forgejo config/data (app.ini is deploy-synced to /usr/local/etc/forgejo/conf)
 myx.common lib/installUserGroupMembership "$MDCI_USER" "git"
