@@ -12,7 +12,8 @@ umask 037
 [ "$#" -gt 0 ] && [ -n "${keyLine:-}" ] && [ -n "${keyTitle:-}" ] || { echo "mgit-repo-key: ERROR: usage: keyTitle=<title> keyLine=<public key> mgit-repo-key <org>/<name>..." >&2 ; exit 1 ; }
 
 iniFile=/usr/local/etc/forgejo/conf/app.ini
-tokenFile=/usr/local/etc/forgejo/conf/api-token
+tokenFile=/usr/local/etc/forgejo/api-token
+[ -s "$tokenFile" ] || [ ! -s /usr/local/etc/forgejo/conf/api-token ] || tokenFile=/usr/local/etc/forgejo/conf/api-token
 apiUrl="${FORGEJO_API:-http://127.0.0.1:$( awk -F' *= *' '$1 == "HTTP_PORT" { print $2 ; exit ; }' "$iniFile" )/api/v1}"
 
 tokenValue="$( cat "$tokenFile" )"

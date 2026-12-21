@@ -13,7 +13,8 @@ API="${FORGEJO_API:-http://127.0.0.1:3000/api/v1}"
 ADMIN="${FORGEJO_ADMIN_USER:-dev-bot}"
 ORG="${MGIT_ORG:-dev}"
 HOSTNAME="$( hostname )"
-TOKEN_FILE=/usr/local/etc/forgejo/conf/api-token
+# outside conf/: the deploy syncs that folder and removes what it does not carry
+TOKEN_FILE=/usr/local/etc/forgejo/api-token
 
 [ -s "$SEED_DATA/users.csv" ] || exit 0
 
@@ -38,7 +39,7 @@ fi
 if [ ! -s "$TOKEN_FILE" ] ; then
 	# a rerun finds the admin there already: only its token is still needed
 	su -m git -c "forgejo admin user create --username $ADMIN --email $ADMIN@$HOSTNAME --admin --must-change-password=false --random-password --config /usr/local/etc/forgejo/conf/app.ini" > /dev/null || :
-	su -m git -c "forgejo admin user generate-access-token --username $ADMIN --token-name $HOSTNAME-setup --scopes all --raw --config /usr/local/etc/forgejo/conf/app.ini" \
+	su -m git -c "forgejo admin user generate-access-token --username $ADMIN --token-name $HOSTNAME-setup-$( date +%s ) --scopes all --raw --config /usr/local/etc/forgejo/conf/app.ini" \
 		| tail -1 | tr -d '\r' > "$TOKEN_FILE" || true
 	chown root:git "$TOKEN_FILE"
 	chmod 640 "$TOKEN_FILE"

@@ -11,12 +11,13 @@ umask 037
 [ "$#" -gt 0 ] || { echo "mgit-repo-create: ERROR: usage: mgit-repo-create <org>/<name>..." >&2 ; exit 1 ; }
 
 iniFile=/usr/local/etc/forgejo/conf/app.ini
-tokenFile=/usr/local/etc/forgejo/conf/api-token
+tokenFile=/usr/local/etc/forgejo/api-token
+[ -s "$tokenFile" ] || [ ! -s /usr/local/etc/forgejo/conf/api-token ] || tokenFile=/usr/local/etc/forgejo/conf/api-token
 apiUrl="${FORGEJO_API:-http://127.0.0.1:$( awk -F' *= *' '$1 == "HTTP_PORT" { print $2 ; exit ; }' "$iniFile" )/api/v1}"
 
 if [ ! -s "$tokenFile" ] ; then
 	adminUser="${FORGEJO_ADMIN_USER:-$( su -m git -c "forgejo admin user list --admin --config $iniFile" | awk 'NR == 2 { print $2 ; }' )}"
-	su -m git -c "forgejo admin user generate-access-token --username $adminUser --token-name $( hostname )-repos --scopes write:repository,write:organization,read:organization --raw --config $iniFile" \
+	su -m git -c "forgejo admin user generate-access-token --username $adminUser --token-name $( hostname )-repos-$( date +%s ) --scopes write:repository,write:organization,read:organization --raw --config $iniFile" \
 		| tail -1 | tr -d '\r' > "$tokenFile"
 	chown root:git "$tokenFile"
 fi
