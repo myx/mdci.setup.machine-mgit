@@ -18,6 +18,9 @@ Provides: \
 	\
 	image-install:context-variable:FREEBSD_PKG_LATEST:define:YES \
 
+Declares: \
+	custom-commands-path:sh-scripts \
+
 Keywords: \
 	mgit \
 	mgit-machine \

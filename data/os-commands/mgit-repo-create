@@ -1,0 +1,40 @@
+#!/bin/sh
+
+# mgit-repo-create <org>/<name>...
+# Creates each repository private under its organisation. An existing one is left as it is.
+# The admin token is the standing one in api-token, made for the first admin on first use.
+
+set -e
+
+umask 037
+
+[ "$#" -gt 0 ] || { echo "mgit-repo-create: ERROR: usage: mgit-repo-create <org>/<name>..." >&2 ; exit 1 ; }
+
+iniFile=/usr/local/etc/forgejo/conf/app.ini
+tokenFile=/usr/local/etc/forgejo/conf/api-token
+apiUrl="${FORGEJO_API:-http://127.0.0.1:$( awk -F' *= *' '$1 == "HTTP_PORT" { print $2 ; exit ; }' "$iniFile" )/api/v1}"
+
+if [ ! -s "$tokenFile" ] ; then
+	adminUser="${FORGEJO_ADMIN_USER:-$( su -m git -c "forgejo admin user list --admin --config $iniFile" | awk 'NR == 2 { print $2 ; }' )}"
+	su -m git -c "forgejo admin user generate-access-token --username $adminUser --token-name $( hostname )-repos --scopes write:repository,write:organization,read:organization --raw --config $iniFile" \
+		| tail -1 | tr -d '\r' > "$tokenFile"
+	chown root:git "$tokenFile"
+fi
+
+tokenValue="$( cat "$tokenFile" )"
+[ -n "$tokenValue" ] || { echo "mgit-repo-create: ERROR: no API token in $tokenFile" >&2 ; exit 1 ; }
+
+for repoSpec in "$@" ; do
+	orgName="${repoSpec%%/*}"
+	repoName="${repoSpec#*/}"
+	[ "$orgName" != "$repoSpec" ] && [ -n "$orgName" ] && [ -n "$repoName" ] \
+		|| { echo "mgit-repo-create: ERROR: $repoSpec is not <org>/<name>" >&2 ; exit 1 ; }
+	httpCode="$( printf 'Authorization: token %s\n' "$tokenValue" \
+		| curl -sS -o /dev/null -w '%{http_code}' -X POST -H @- -H 'Content-Type: application/json' \
+			-d '{"name":"'"$repoName"'","private":true}' "$apiUrl/orgs/$orgName/repos" )"
+	case "$httpCode" in
+		(201) echo "mgit-repo-create: created $repoSpec" ;;
+		(409) echo "mgit-repo-create: exists $repoSpec" ;;
+		(*) echo "mgit-repo-create: ERROR: $repoSpec answered HTTP $httpCode" >&2 ; exit 1 ;;
+	esac
+done

@@ -1,0 +1,44 @@
+#!/bin/sh
+
+# mgit-repo-key <org>/<name>...
+# Registers the public key in keyLine, set with keyTitle before this script by the instance command, as a read-write deploy key
+# titled keyTitle. <org>/* takes every repository of the organisation. A repository that has the title is left as it is.
+# The admin token is the standing one in api-token.
+
+set -e
+
+umask 037
+
+[ "$#" -gt 0 ] && [ -n "${keyLine:-}" ] && [ -n "${keyTitle:-}" ] || { echo "mgit-repo-key: ERROR: usage: keyTitle=<title> keyLine=<public key> mgit-repo-key <org>/<name>..." >&2 ; exit 1 ; }
+
+iniFile=/usr/local/etc/forgejo/conf/app.ini
+tokenFile=/usr/local/etc/forgejo/conf/api-token
+apiUrl="${FORGEJO_API:-http://127.0.0.1:$( awk -F' *= *' '$1 == "HTTP_PORT" { print $2 ; exit ; }' "$iniFile" )/api/v1}"
+
+tokenValue="$( cat "$tokenFile" )"
+[ -n "$tokenValue" ] || { echo "mgit-repo-key: ERROR: no API token in $tokenFile, run mgit-repo-create first" >&2 ; exit 1 ; }
+
+for repoSpec in "$@" ; do
+	orgName="${repoSpec%%/*}"
+	repoName="${repoSpec#*/}"
+	[ "$orgName" != "$repoSpec" ] && [ -n "$orgName" ] && [ -n "$repoName" ] \
+		|| { echo "mgit-repo-key: ERROR: $repoSpec is not <org>/<name>" >&2 ; exit 1 ; }
+	repoNames="$repoName"
+	if [ "$repoName" = '*' ] ; then
+		repoNames="$( printf 'Authorization: token %s\n' "$tokenValue" | curl -sS -H @- "$apiUrl/orgs/$orgName/repos?limit=200" | jq -r '.[].name' )"
+		[ -n "$repoNames" ] || { echo "mgit-repo-key: ERROR: no repositories listed for $orgName" >&2 ; exit 1 ; }
+	fi
+	for repoName in $repoNames ; do
+		keyList="$( printf 'Authorization: token %s\n' "$tokenValue" | curl -sS -H @- "$apiUrl/repos/$orgName/$repoName/keys" )"
+		case "$keyList" in
+			(*'"title":"'"$keyTitle"'"'*) echo "mgit-repo-key: exists $orgName/$repoName" ; continue ;;
+		esac
+		httpCode="$( printf 'Authorization: token %s\n' "$tokenValue" \
+			| curl -sS -o /dev/null -w '%{http_code}' -X POST -H @- -H 'Content-Type: application/json' \
+				-d '{"title":"'"$keyTitle"'","key":"'"$keyLine"'","read_only":false}' "$apiUrl/repos/$orgName/$repoName/keys" )"
+		case "$httpCode" in
+			(201) echo "mgit-repo-key: added $orgName/$repoName" ;;
+			(*) echo "mgit-repo-key: ERROR: $orgName/$repoName answered HTTP $httpCode" >&2 ; exit 1 ;;
+		esac
+	done
+done

@@ -39,3 +39,8 @@ The heading is the stale wording: the pair comes from the deploy client, not the
 
 - No command, variable, file or marker in this package carries a tenant's or a host's name. The generic parts are `git`, `forgejo` and `mgit`. A host name appears only in an instance project's own deploy target.
 - `SETUP.md` travelled with the body and keeps its example OAuth client name. It is an operator example, not a value this package deploys.
+
+## Forge commands
+
+- `mgit-repo-create.fn.sh <forge project> <org>/<name>...` and `mgit-repo-key.fn.sh <forge project> <title> <public key file> <org>/<name>...` run from any workspace that holds this package and the forge's instance project. Each sends its half under `data/os-commands/` over that project's ssh target, as `root`.
+- `forgejo-seed` titles each account SSH key with the key's own comment. Forgejo refuses a second key under a used title, and the seed accepts that refusal as done.
