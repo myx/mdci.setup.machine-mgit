@@ -23,6 +23,12 @@ fi
 # FORGEJO_RESTART_DONE to prevent deploy script hanging
 (service forgejo restart 2>&1 < /dev/null; echo "FORGEJO_RESTART_DONE") | sed '/FORGEJO_RESTART_DONE/q'
 
+# a first start creates the database after the restart returns: the sign-in commands need its tables
+for waitTurn in $( seq 60 ) ; do
+	su -m git -c 'forgejo admin auth list --config /usr/local/etc/forgejo/conf/app.ini' > /dev/null 2>&1 && break
+	sleep 2
+done
+
 # the Google sign-in source is created once and updated on every deploy
 googleSourceId="$( su -m git -c 'forgejo admin auth list --config /usr/local/etc/forgejo/conf/app.ini' | awk -F'\t' '$2 == "Google" { print $1; }' )"
 if [ -z "$googleSourceId" ]; then

@@ -36,8 +36,10 @@ if [ "$waited" -ge 60 ] ; then
 fi
 
 if [ ! -s "$TOKEN_FILE" ] ; then
-	su -m git -c "forgejo admin user create --username $ADMIN --email $ADMIN@$HOSTNAME --admin --must-change-password=false --random-password --access-token --access-token-name $HOSTNAME-setup --access-token-scopes all --raw" \
-		2>/dev/null | tail -1 | tr -d '\r' > "$TOKEN_FILE" || true
+	# a rerun finds the admin there already: only its token is still needed
+	su -m git -c "forgejo admin user create --username $ADMIN --email $ADMIN@$HOSTNAME --admin --must-change-password=false --random-password --config /usr/local/etc/forgejo/conf/app.ini" > /dev/null || :
+	su -m git -c "forgejo admin user generate-access-token --username $ADMIN --token-name $HOSTNAME-setup --scopes all --raw --config /usr/local/etc/forgejo/conf/app.ini" \
+		| tail -1 | tr -d '\r' > "$TOKEN_FILE" || true
 	chown root:git "$TOKEN_FILE"
 	chmod 640 "$TOKEN_FILE"
 fi
@@ -110,7 +112,9 @@ if [ -s "$SEED_DATA/users.sshkeys.csv" ] ; then
 		IFS= read -r _
 		while IFS=, read -r username key ; do
 			[ -n "$username" ] || continue
-			api_call POST "$API/admin/users/$username/keys" "200 201 422" "$(printf '{"title":"%s","key":"%s"}' "$HOSTNAME" "$key")"
+			# one title per key: the comment it carries, the host name where it has none
+			case "$key" in (*" "*" "*) keyTitle="${key#* * }" ;; (*) keyTitle="$HOSTNAME" ;; esac
+			api_call POST "$API/admin/users/$username/keys" "200 201 422" "$(printf '{"title":"%s","key":"%s"}' "$keyTitle" "$key")"
 		done
 	} < "$SEED_DATA/users.sshkeys.csv"
 fi

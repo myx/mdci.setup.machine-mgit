@@ -68,6 +68,8 @@ check "the existing source is found by its name" 'grep -q "forgejo admin auth li
 check "the secret is a variable reference, never a literal" 'grep -q "MGIT_OAUTH_CLIENT_SECRET" "$fragmentFile" && ! grep -q -E "secret .[A-Za-z0-9_-]{20,}" "$fragmentFile"'
 check "the settings are read before any change" '[ "$( grep -n "WARNING: MGIT_OAUTH_CLIENT_ID is not set" "$fragmentFile" | head -1 | cut -d: -f1 )" -lt "$( grep -n "^sysrc forgejo_enable" "$fragmentFile" | head -1 | cut -d: -f1 )" ]'
 check "the source is set up after the restart" '[ "$( grep -n "forgejo admin auth add-oauth" "$fragmentFile" | head -1 | cut -d: -f1 )" -gt "$( grep -n "service forgejo restart" "$fragmentFile" | head -1 | cut -d: -f1 )" ]'
+check "a first start is waited for before the source is read" '[ "$( grep -n "seq 60" "$fragmentFile" | head -1 | cut -d: -f1 )" -lt "$( grep -n "^googleSourceId=" "$fragmentFile" | head -1 | cut -d: -f1 )" ]'
+check "the seed takes its token from the command that has --raw" '! grep "admin user create" "${fragmentFile%/host/*}/data/os-commands/forgejo-seed" | grep -q -- "--raw" && grep -q "admin user generate-access-token .*--raw" "${fragmentFile%/host/*}/data/os-commands/forgejo-seed"'
 check "the fragment parses under sh" 'sh -n "$fragmentFile"'
 
 echo "$failCount failed"
