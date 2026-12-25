@@ -78,6 +78,10 @@ checkAssert "the seed reads the forge user back once, and sets the mail, the sig
 	"$( grep -c -F '"$API/users/$username"' "$seedCommand" || : ) $( grep -c -F '"$userEmail" "$fullname" "$userLogin" "$userSource"' "$seedCommand" || : )" "1 1"
 checkAssert "the seed makes a new user with the host name as its mail where the list declares none" \
 	"$( grep -c -F '"${email:-$username@$HOSTNAME}"' "$seedCommand" || : )" "1"
+checkAssert "the seed keeps the account it acts as a site admin, whatever a list says of it" \
+	"$( grep -c -F '[ "$username" != "$ADMIN" ] || admin=true' "$seedCommand" || : )" "1"
+checkAssert "the seed stops before the lists, naming the fault, where the account it acts as is no site admin" \
+	"$( awk '/is no site admin/ { seenFault = NR ; } /^for seedFile in "\$SEED_DATA\/users.csv"/ { print ( seenFault && seenFault < NR ) ? "before" : "not before" ; exit ; }' "$seedCommand" )" "before"
 checkAssert "the seed runs where the account lists alone hold users" \
 	"$( grep -c -F '[ -s "$SEED_DATA/users.csv" ] || [ -s "$SEED_ACCOUNTS/users.csv" ] || exit 0' "$seedCommand" || : )" "1"
 

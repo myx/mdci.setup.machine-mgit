@@ -14,7 +14,7 @@ failCount=0
 
 # The stand-ins: every command the fragment calls records its words, and the sign-in list answers from a file.
 mkdir -p "$checkRoot/bin"
-for checkName in sysrc chown service sleep forgejo forgejo-accounts forgejo-seed ; do
+for checkName in sysrc chown service sleep forgejo forgejo-ini-set forgejo-accounts forgejo-seed ; do
 	printf '%s\n' '#!/bin/sh' "echo \"$checkName \$*\" >> \"\$CHECK_LOG\"" > "$checkRoot/bin/$checkName"
 done
 printf '%s\n' '#!/bin/sh' 'echo "su $*" >> "$CHECK_LOG"' 'case "$*" in' '	*"auth list"*) cat "$CHECK_SOURCES" ;;' 'esac' > "$checkRoot/bin/su"

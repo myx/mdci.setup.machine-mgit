@@ -18,6 +18,11 @@ if grep -q -E '^INTERNAL_TOKEN[[:space:]]*=[[:space:]]*TBD$' /usr/local/etc/forg
 	rm -f "$iniTemp"
 fi
 
+# the role owns two sign-in settings: a Google sign-in is linked to the forge user that holds its mail address,
+# and an address no forge user holds gets no account
+/usr/local/sbin/forgejo-ini-set /usr/local/etc/forgejo/conf/app.ini oauth2_client ACCOUNT_LINKING auto
+/usr/local/sbin/forgejo-ini-set /usr/local/etc/forgejo/conf/app.ini oauth2_client ENABLE_AUTO_REGISTRATION false
+
 # FORGEJO_RESTART_DONE to prevent deploy script hanging
 (service forgejo restart 2>&1 < /dev/null; echo "FORGEJO_RESTART_DONE") | sed '/FORGEJO_RESTART_DONE/q'
 

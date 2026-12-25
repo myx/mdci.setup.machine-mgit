@@ -46,7 +46,7 @@ Users sign in with Google. The restart fragment creates the Forgejo authenticati
 | `MGIT_OAUTH_CLIENT_ID` | the instance project, as a `define:` line; the value `TBD` counts as missing |
 | `MGIT_OAUTH_CLIENT_SECRET` | the instance project, as a `define:` line; the value `TBD` counts as missing |
 
-In Google Cloud, create an OAuth client of type Web application with the authorised redirect URI `https://<host>/user/oauth2/Google/callback`. The instance `app.ini` keeps registration closed and turns auto-registration off, so only users that already exist in Forgejo can sign in, and Forgejo links a Google account to an existing user by its e-mail address.
+In Google Cloud, create an OAuth client of type Web application with the authorised redirect URI `https://<host>/user/oauth2/Google/callback`. The restart fragment sets two keys of `[oauth2_client]` in the live `app.ini` on every deploy: `ACCOUNT_LINKING = auto` and `ENABLE_AUTO_REGISTRATION = false`. So a Google sign-in is linked, with no further step, to the forge user that holds its mail address, and an address no forge user holds gets no account. A user signs in with the address the forge holds for it.
 
 Forgejo's INTERNAL_TOKEN is `TBD` in the instance `app.ini`, and the restart fragment replaces it with a generated secret on every deploy, because the sync restores `TBD`. The conf folder is given to `git` so Forgejo can save its other generated secrets.
 
@@ -64,7 +64,8 @@ On the host, in `/usr/local/sbin`:
 
 | command | does |
 |---|---|
-| `forgejo-accounts` | writes the forge user and key lists from the accounts the deploy installed, for `forgejo-seed` |
+| `forgejo-accounts` | writes the forge user, key and group lists from the accounts the deploy installed, for `forgejo-seed` |
+| `forgejo-ini-set` | sets one key of one section of the forge config, and leaves a file that already holds the value unwritten |
 | `forgejo-rst` | lists, audits, syncs, creates, rotates and deletes RST tokens against the CSV registry, from `rst.env` |
 | `forgejo-rst-setup` | checks a deployed host works: it generates an admin token, deletes it, and changes the bot account's password, from `rst.env` |
 | `forgejo-rst.sh` | the implementation the two commands above call |

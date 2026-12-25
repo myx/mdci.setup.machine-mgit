@@ -1,0 +1,38 @@
+#!/bin/sh
+
+# forgejo-ini-set <file> <section> <key> <value>
+# Sets one key of one section of an ini file and changes nothing else. A key the section holds is set where it
+# first stands, and a second line of it goes. A key the section lacks is added under the section head, and a
+# section the file lacks is added at the end of the file. A file that already holds the value is not written.
+
+set -e
+
+[ -n "${4:-}" ] || { echo "forgejo-ini-set: ERROR: usage: forgejo-ini-set <file> <section> <key> <value>" >&2 ; exit 1 ; }
+[ -f "$1" ] || { echo "forgejo-ini-set: ERROR: no such file: $1" >&2 ; exit 1 ; }
+case "$3" in
+	*[!A-Z0-9_]*) echo "forgejo-ini-set: ERROR: $3 is no setting name" >&2 ; exit 1 ;;
+esac
+
+iniNext="$( mktemp "$1.XXXXXX" )"
+trap 'rm -f "$iniNext"' EXIT
+
+# The file is read twice: the first reading finds whether the section and the key stand, the second writes.
+awk -v iniSection="[$2]" -v iniKey="$3" -v iniValue="$4" '
+	function iniIsKey( line ) {
+		sub( /^[ \t]+/, "", line )
+		return index( line, iniKey ) == 1 && substr( line, length( iniKey ) + 1 ) ~ /^[ \t]*=/
+	}
+	FNR == 1 { inSection = 0 }
+	/^\[/ { inSection = ( $0 == iniSection ) }
+	FNR == NR {
+		if ( inSection ) { hasSection = 1 ; if ( iniIsKey( $0 ) ) hasKey = 1 }
+		next
+	}
+	/^\[/ { print ; if ( inSection && ! hasKey ) print iniKey " = " iniValue ; next }
+	inSection && iniIsKey( $0 ) { if ( ! written ) print iniKey " = " iniValue ; written = 1 ; next }
+	{ print }
+	END { if ( ! hasSection ) { print "" ; print iniSection ; print iniKey " = " iniValue } }
+' "$1" "$1" > "$iniNext"
+
+# written through the file itself, so its owner and its mode stay
+cmp -s "$iniNext" "$1" || cat "$iniNext" > "$1"
