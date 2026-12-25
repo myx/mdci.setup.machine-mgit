@@ -54,6 +54,9 @@ for checkShell in sh dash ; do
 	checkAssert "[$checkShell] the key list: a header and every authorised key of each account, no comment and no blank line" \
 		"$( tr '\n' '|' < "$checkOut/users.sshkeys.csv" 2> /dev/null || : )" \
 		"username,key|rig-one,ssh-ed25519 AAAAone rig-one@mac|rig-one,ssh-rsa AAAAtwo rig-one@box|rig-deploy,ssh-rsa AAAAdeploy|"
+	checkAssert "[$checkShell] the group list: a header, each admin a maintainer and every other account a contributor" \
+		"$( tr '\n' '|' < "$checkOut/teams.members.csv" 2> /dev/null || : )" \
+		"team,member|maintainers,rig-one|contributors,rig-two|maintainers,rig-deploy|"
 	checkAssert "[$checkShell] a name that is no forge user name and a name with no host account are each skipped with a warning" \
 		"$( grep -c 'WARNING: account Rig_Bad ' "$checkOut.err" || : ) $( grep -c 'WARNING: account rig-gone ' "$checkOut.err" || : )" "1 1"
 	checkRc=0
@@ -70,6 +73,8 @@ checkAssert "the restart fragment writes the account lists before it seeds" \
 checkAssert "the seed parses under sh" "$( sh -n "$seedCommand" 2>&1 && echo ok )" "ok"
 checkAssert "the seed reads the users and the keys of the account lists beside the instance’s own" \
 	"$( grep -c -F '"$SEED_DATA/users.csv" "$SEED_ACCOUNTS/users.csv"' "$seedCommand" || : ) $( grep -c -F '"$SEED_DATA/users.sshkeys.csv" "$SEED_ACCOUNTS/users.sshkeys.csv"' "$seedCommand" || : )" "1 1"
+checkAssert "the seed reads the group members of the account lists beside the instance’s own" \
+	"$( grep -c -F '"$SEED_DATA/teams.members.csv" "$SEED_ACCOUNTS/teams.members.csv"' "$seedCommand" || : )" "1"
 checkAssert "the seed runs where the account lists alone hold users" \
 	"$( grep -c -F '[ -s "$SEED_DATA/users.csv" ] || [ -s "$SEED_ACCOUNTS/users.csv" ] || exit 0' "$seedCommand" || : )" "1"
 

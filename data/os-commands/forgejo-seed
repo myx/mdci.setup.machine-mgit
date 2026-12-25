@@ -91,25 +91,48 @@ done | {
 	done
 }
 
-if [ -s "$SEED_DATA/teams.members.csv" ] ; then
-	api_call POST "$API/orgs" "200 201 422" "{\"username\":\"$ORG\",\"visibility\":\"limited\"}"
-	{
-		IFS= read -r _
-		while IFS=, read -r team member ; do
-			[ -n "$team" ] || continue
-			api_call POST "$API/orgs/$ORG/teams" "200 201 422" "{\"name\":\"$team\",\"permission\":\"write\",\"includes_all_repositories\":true,\"units\":[\"repo.code\",\"repo.issues\",\"repo.pulls\"]}"
-			teamJson="$( curl -sS "$API/orgs/$ORG/teams?page=1&limit=99999" -H "Authorization: token $TOKEN" )"
-			teamId="$( printf '%s' "$teamJson" | jq -r --arg name "$team" '.[] | select(.name == $name) | .id' | head -1 )"
-			if [ -z "$teamId" ] ; then
-				echo "forgejo-seed: ERROR: no id for team $team in $ORG" >&2
-				exit 1
-			fi
-			api_call PATCH "$API/teams/$teamId" "200" "{\"name\":\"$team\",\"permission\":\"write\",\"includes_all_repositories\":true,\"units\":[\"repo.code\",\"repo.issues\",\"repo.pulls\"]}"
-			[ -n "$member" ] || continue
-			api_call PUT "$API/teams/$teamId/members/$member" "204 422"
-		done
-	} < "$SEED_DATA/teams.members.csv"
-fi
+# the org holds the default groups, and the groups of the CSV after them
+api_call POST "$API/orgs" "200 201 422" "{\"username\":\"$ORG\",\"visibility\":\"limited\"}"
+
+team_id() {
+	curl -sS "$API/orgs/$ORG/teams?page=1&limit=99999" -H "Authorization: token $TOKEN" | jq -r --arg name "$1" '.[] | select(.name == $name) | .id' | head -1
+}
+
+# a group is made once and set again on every deploy: $1 its name, $2 its settings as the API takes them
+team_set() {
+	api_call POST "$API/orgs/$ORG/teams" "200 201 422" "$2"
+	teamId="$( team_id "$1" )"
+	if [ -z "$teamId" ] ; then
+		echo "forgejo-seed: ERROR: no id for team $1 in $ORG" >&2
+		exit 1
+	fi
+	api_call PATCH "$API/teams/$teamId" "200" "$2"
+}
+
+# the default groups: the maintainers do all, closing and merging pull requests included, the contributors read and take part through pull requests
+team_set maintainers '{"name":"maintainers","permission":"admin","includes_all_repositories":true,"can_create_org_repo":true,"units":["repo.code","repo.issues","repo.pulls","repo.releases","repo.wiki","repo.ext_wiki","repo.ext_issues","repo.projects","repo.packages","repo.actions"]}'
+team_set contributors '{"name":"contributors","permission":"read","includes_all_repositories":true,"units_map":{"repo.code":"read","repo.issues":"read","repo.pulls":"write","repo.releases":"read","repo.wiki":"read"}}'
+
+# the members come from the instance’s own list and from the list forgejo-accounts writes
+for seedFile in "$SEED_DATA/teams.members.csv" "$SEED_ACCOUNTS/teams.members.csv" ; do
+	[ ! -s "$seedFile" ] || sed 1d "$seedFile"
+done | {
+	while IFS=, read -r team member ; do
+		[ -n "$team" ] || continue
+		# the default groups keep their settings: a list only names their members
+		case "$team" in
+			(maintainers|contributors) ;;
+			(*) team_set "$team" "{\"name\":\"$team\",\"permission\":\"write\",\"includes_all_repositories\":true,\"units\":[\"repo.code\",\"repo.issues\",\"repo.pulls\"]}" ;;
+		esac
+		[ -n "$member" ] || continue
+		teamId="$( team_id "$team" )"
+		if [ -z "$teamId" ] ; then
+			echo "forgejo-seed: ERROR: no id for team $team in $ORG" >&2
+			exit 1
+		fi
+		api_call PUT "$API/teams/$teamId/members/$member" "204 422"
+	done
+}
 
 if [ -s "$SEED_DATA/users.sshkeys.csv" ] || [ -s "$SEED_ACCOUNTS/users.sshkeys.csv" ] ; then
 	for seedFile in "$SEED_DATA/users.sshkeys.csv" "$SEED_ACCOUNTS/users.sshkeys.csv" ; do

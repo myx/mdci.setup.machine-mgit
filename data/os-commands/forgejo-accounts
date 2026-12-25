@@ -1,9 +1,10 @@
 #!/bin/sh
 
 # forgejo-accounts <folder>
-# Writes users.csv and users.sshkeys.csv into the folder, in the form forgejo-seed reads, from the accounts the
-# deploy installed on this host: each name of USER_LIST, with its full name and its authorised keys.
+# Writes users.csv, users.sshkeys.csv and teams.members.csv into the folder, in the form forgejo-seed reads, from
+# the accounts the deploy installed on this host: each name of USER_LIST, with its full name and its authorised keys.
 # A wheel member and MDCI_USER are admins. USER_EMAIL_LIST and USER_GOOGLE_LIST hold <name>=<value> words.
+# An admin is a member of the group maintainers, every other account of the group contributors.
 
 set -e
 
@@ -18,6 +19,7 @@ accountGoogles=" $( echo ${USER_GOOGLE_LIST:-} ) "
 
 echo "username,fullname,email,is_admin,google_oauth2_id" > "$1/users.csv"
 echo "username,key" > "$1/users.sshkeys.csv"
+echo "team,member" > "$1/teams.members.csv"
 
 for accountName in ${USER_LIST:-} ; do
 	case "$accountName" in
@@ -36,6 +38,9 @@ for accountName in ${USER_LIST:-} ; do
 	accountGoogle=null
 	case "$accountGoogles" in *" $accountName="*) accountGoogle="${accountGoogles#* "$accountName"=}" ; accountGoogle="${accountGoogle%% *}" ;; esac
 	echo "$accountName,${accountFull:-$accountName},$accountEmail,$accountAdmin,$accountGoogle" >> "$1/users.csv"
+	accountTeam=contributors
+	[ "$accountAdmin" != true ] || accountTeam=maintainers
+	echo "$accountTeam,$accountName" >> "$1/teams.members.csv"
 	[ ! -r "$accountHome/.ssh/authorized_keys" ] || \
 		awk -v accountName="$accountName" '$1 ~ /^(ssh-|ecdsa-|sk-)/ { print accountName "," $0 ; }' "$accountHome/.ssh/authorized_keys" >> "$1/users.sshkeys.csv"
 done
