@@ -1,0 +1,41 @@
+#!/bin/sh
+
+# forgejo-accounts <folder>
+# Writes users.csv and users.sshkeys.csv into the folder, in the form forgejo-seed reads, from the accounts the
+# deploy installed on this host: each name of USER_LIST, with its full name and its authorised keys.
+# A wheel member and MDCI_USER are admins. USER_EMAIL_LIST and USER_GOOGLE_LIST hold <name>=<value> words.
+
+set -e
+
+umask 027
+
+[ -n "${1:-}" ] || { echo "forgejo-accounts: ERROR: usage: forgejo-accounts <folder>" >&2 ; exit 1 ; }
+
+mkdir -p "$1"
+accountHost="$( hostname )"
+accountEmails=" $( echo ${USER_EMAIL_LIST:-} ) "
+accountGoogles=" $( echo ${USER_GOOGLE_LIST:-} ) "
+
+echo "username,fullname,email,is_admin,google_oauth2_id" > "$1/users.csv"
+echo "username,key" > "$1/users.sshkeys.csv"
+
+for accountName in ${USER_LIST:-} ; do
+	case "$accountName" in
+		*[!a-z0-9._-]*) echo "forgejo-accounts: WARNING: account $accountName is no forge user name, skipped" >&2 ; continue ;;
+	esac
+	accountLine="$( getent passwd "$accountName" )" || accountLine=
+	[ -n "$accountLine" ] || { echo "forgejo-accounts: WARNING: account $accountName is not on this host, skipped" >&2 ; continue ; }
+	# name:password:uid:gid:full name,office...:home:shell
+	accountHome="${accountLine%:*}" ; accountHome="${accountHome##*:}"
+	accountFull="${accountLine%:*:*}" ; accountFull="${accountFull##*:}" ; accountFull="${accountFull%%,*}"
+	accountAdmin=false
+	[ "$accountName" != "${MDCI_USER:-}" ] || accountAdmin=true
+	case " $( id -Gn "$accountName" ) " in *" wheel "*) accountAdmin=true ;; esac
+	accountEmail="$accountName@$accountHost"
+	case "$accountEmails" in *" $accountName="*) accountEmail="${accountEmails#* "$accountName"=}" ; accountEmail="${accountEmail%% *}" ;; esac
+	accountGoogle=null
+	case "$accountGoogles" in *" $accountName="*) accountGoogle="${accountGoogles#* "$accountName"=}" ; accountGoogle="${accountGoogle%% *}" ;; esac
+	echo "$accountName,${accountFull:-$accountName},$accountEmail,$accountAdmin,$accountGoogle" >> "$1/users.csv"
+	[ ! -r "$accountHome/.ssh/authorized_keys" ] || \
+		awk -v accountName="$accountName" '$1 ~ /^(ssh-|ecdsa-|sk-)/ { print accountName "," $0 ; }' "$accountHome/.ssh/authorized_keys" >> "$1/users.sshkeys.csv"
+done

@@ -9,6 +9,8 @@ if [ -r /usr/local/etc/forgejo/conf/rst.env ] ; then
 fi
 
 SEED_DATA="${DATA_PATH:-/usr/local/etc/forgejo/data}"
+# the lists forgejo-accounts writes on every deploy, from the accounts the deploy installed
+SEED_ACCOUNTS=/usr/local/etc/forgejo/accounts
 API="${FORGEJO_API:-http://127.0.0.1:3000/api/v1}"
 ADMIN="${FORGEJO_ADMIN_USER:-dev-bot}"
 ORG="${MGIT_ORG:-dev}"
@@ -16,7 +18,7 @@ HOSTNAME="$( hostname )"
 # outside conf/: the deploy syncs that folder and removes what it does not carry
 TOKEN_FILE=/usr/local/etc/forgejo/api-token
 
-[ -s "$SEED_DATA/users.csv" ] || exit 0
+[ -s "$SEED_DATA/users.csv" ] || [ -s "$SEED_ACCOUNTS/users.csv" ] || exit 0
 
 command -v jq >/dev/null 2>&1 || {
 	echo "forgejo-seed: ERROR: jq is required" >&2
@@ -72,8 +74,9 @@ api_call() {
 	esac
 }
 
-{
-	IFS= read -r _
+for seedFile in "$SEED_DATA/users.csv" "$SEED_ACCOUNTS/users.csv" ; do
+	[ ! -s "$seedFile" ] || sed 1d "$seedFile"
+done | {
 	while IFS=, read -r username fullname email is_admin google_oauth2_id ; do
 		[ -n "$username" ] || continue
 		admin=false
@@ -86,7 +89,7 @@ api_call() {
 		api_call POST "$API/admin/users" "200 201 422" "$(printf '{"username":"%s","full_name":"%s","email":"%s","login_name":"%s","source_id":0,"password":"%s","must_change_password":false,"send_notify":false}' "$username" "$fullname" "$email" "$google_oauth2_id" "$password")"
 		api_call PATCH "$API/admin/users/$username" "200" "$(printf '{"email":"%s","full_name":"%s","login_name":"%s","source_id":%s,"active":true,"admin":%s,"allow_create_organization":%s,"allow_git_hook":%s,"allow_import_local":%s,"must_change_password":false}' "$email" "$fullname" "$google_oauth2_id" "$sourceId" "$admin" "$admin" "$admin" "$admin")"
 	done
-} < "$SEED_DATA/users.csv"
+}
 
 if [ -s "$SEED_DATA/teams.members.csv" ] ; then
 	api_call POST "$API/orgs" "200 201 422" "{\"username\":\"$ORG\",\"visibility\":\"limited\"}"
@@ -108,14 +111,15 @@ if [ -s "$SEED_DATA/teams.members.csv" ] ; then
 	} < "$SEED_DATA/teams.members.csv"
 fi
 
-if [ -s "$SEED_DATA/users.sshkeys.csv" ] ; then
-	{
-		IFS= read -r _
+if [ -s "$SEED_DATA/users.sshkeys.csv" ] || [ -s "$SEED_ACCOUNTS/users.sshkeys.csv" ] ; then
+	for seedFile in "$SEED_DATA/users.sshkeys.csv" "$SEED_ACCOUNTS/users.sshkeys.csv" ; do
+		[ ! -s "$seedFile" ] || sed 1d "$seedFile"
+	done | {
 		while IFS=, read -r username key ; do
 			[ -n "$username" ] || continue
 			# one title per key: the comment it carries, the host name where it has none
 			case "$key" in (*" "*" "*) keyTitle="${key#* * }" ;; (*) keyTitle="$HOSTNAME" ;; esac
 			api_call POST "$API/admin/users/$username/keys" "200 201 422" "$(printf '{"title":"%s","key":"%s"}' "$keyTitle" "$key")"
 		done
-	} < "$SEED_DATA/users.sshkeys.csv"
+	}
 fi

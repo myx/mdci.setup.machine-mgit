@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+#
+# The forge host makes a forge user of every account its deploy installed: forgejo-accounts writes the
+# user and key lists from USER_LIST and the host accounts, the restart fragment runs it on every deploy,
+# and forgejo-seed reads those lists beside the ones an instance supplies.
+
+set -eu
+
+machineRoot="$( cd "$( dirname "$0" )/.." && pwd )"
+accountsCommand="$machineRoot/data/os-commands/forgejo-accounts"
+seedCommand="$machineRoot/data/os-commands/forgejo-seed"
+restartScript="$machineRoot/host/install/common-mgit.restart.txt"
+checkRoot="$( mktemp -d "$machineRoot/sh-test/MgitAccountsCheck.XXXXXX" )"
+trap 'rm -rf -- "$checkRoot"' EXIT
+failCount=0
+
+# The stand-ins for the host: two wheel accounts, the deploy account, and one USER_LIST name with no account.
+mkdir -p "$checkRoot/bin" "$checkRoot/home/rig-one/.ssh" "$checkRoot/home/rig-two/.ssh" "$checkRoot/home/rig-deploy/.ssh"
+printf '%s\n' '#!/bin/sh' 'case "$2" in' \
+	"	rig-one) echo \"rig-one:*:1001:1001:Rig One,room 5:$checkRoot/home/rig-one:/bin/sh\" ;;" \
+	"	rig-two) echo \"rig-two:*:1002:1002::$checkRoot/home/rig-two:/bin/sh\" ;;" \
+	"	rig-deploy) echo \"rig-deploy:*:1003:1003:Rig Deploy:$checkRoot/home/rig-deploy:/bin/sh\" ;;" \
+	'	*) exit 2 ;;' 'esac' > "$checkRoot/bin/getent"
+printf '%s\n' '#!/bin/sh' 'case "$2" in' '	rig-one) echo "rig-one wheel" ;;' '	*) echo "$2" ;;' 'esac' > "$checkRoot/bin/id"
+printf '%s\n' '#!/bin/sh' 'echo rig-forge.example' > "$checkRoot/bin/hostname"
+chmod 755 "$checkRoot/bin/getent" "$checkRoot/bin/id" "$checkRoot/bin/hostname"
+printf '%s\n' '# a comment' 'ssh-ed25519 AAAAone rig-one@mac' '' 'ssh-rsa AAAAtwo rig-one@box' > "$checkRoot/home/rig-one/.ssh/authorized_keys"
+printf '%s\n' 'ssh-rsa AAAAdeploy' > "$checkRoot/home/rig-deploy/.ssh/authorized_keys"
+
+checkAssert() {
+	if [ "$2" = "$3" ] ; then
+		echo "ok   $1"
+	else
+		echo "FAIL $1"
+		echo "     got:    $2"
+		echo "     wanted: $3"
+		failCount=$(( failCount + 1 ))
+	fi
+}
+
+checkAssert "the command file stands, executable" "$( [ -x "$accountsCommand" ] && echo yes || echo no )" "yes"
+
+for checkShell in sh dash ; do
+	command -v "$checkShell" > /dev/null 2>&1 || { echo "skip [$checkShell] is not on this machine" ; continue ; }
+	checkOut="$checkRoot/out-$checkShell"
+	checkRc=0
+	PATH="$checkRoot/bin:$PATH" USER_LIST="$( printf '%s\n' rig-one rig-two rig-deploy Rig_Bad rig-gone )" MDCI_USER=rig-deploy \
+		USER_EMAIL_LIST="rig-one=one@rig.example rig-onetime=wrong@rig.example" USER_GOOGLE_LIST="rig-one=1001" \
+		"$checkShell" "$accountsCommand" "$checkOut" 2> "$checkOut.err" || checkRc=$?
+	checkAssert "[$checkShell] it exits 0" "$checkRc" "0"
+	checkAssert "[$checkShell] the user list: a header, a wheel account and the deploy account as admins, the declared mail and Google id, and the host name where none is declared" \
+		"$( tr '\n' '|' < "$checkOut/users.csv" 2> /dev/null || : )" \
+		"username,fullname,email,is_admin,google_oauth2_id|rig-one,Rig One,one@rig.example,true,1001|rig-two,rig-two,rig-two@rig-forge.example,false,null|rig-deploy,Rig Deploy,rig-deploy@rig-forge.example,true,null|"
+	checkAssert "[$checkShell] the key list: a header and every authorised key of each account, no comment and no blank line" \
+		"$( tr '\n' '|' < "$checkOut/users.sshkeys.csv" 2> /dev/null || : )" \
+		"username,key|rig-one,ssh-ed25519 AAAAone rig-one@mac|rig-one,ssh-rsa AAAAtwo rig-one@box|rig-deploy,ssh-rsa AAAAdeploy|"
+	checkAssert "[$checkShell] a name that is no forge user name and a name with no host account are each skipped with a warning" \
+		"$( grep -c 'WARNING: account Rig_Bad ' "$checkOut.err" || : ) $( grep -c 'WARNING: account rig-gone ' "$checkOut.err" || : )" "1 1"
+	checkRc=0
+	PATH="$checkRoot/bin:$PATH" USER_LIST= "$checkShell" "$accountsCommand" "$checkRoot/empty-$checkShell" 2> /dev/null || checkRc=$?
+	checkAssert "[$checkShell] with no USER_LIST it exits 0 and writes the headers alone" \
+		"$checkRc $( tr '\n' '|' < "$checkRoot/empty-$checkShell/users.csv" 2> /dev/null || : )" "0 username,fullname,email,is_admin,google_oauth2_id|"
+	checkRc=0
+	"$checkShell" "$accountsCommand" > /dev/null 2>&1 || checkRc=$?
+	checkAssert "[$checkShell] with no folder it exits 1" "$checkRc" "1"
+done
+
+checkAssert "the restart fragment writes the account lists before it seeds" \
+	"$( awk '/^\/usr\/local\/sbin\/forgejo-accounts \/usr\/local\/etc\/forgejo\/accounts$/ { seenAccounts = NR ; } /^\/usr\/local\/sbin\/forgejo-seed$/ { print ( seenAccounts && seenAccounts < NR ) ? "before" : "not before" ; }' "$restartScript" )" "before"
+checkAssert "the seed parses under sh" "$( sh -n "$seedCommand" 2>&1 && echo ok )" "ok"
+checkAssert "the seed reads the users and the keys of the account lists beside the instance’s own" \
+	"$( grep -c -F '"$SEED_DATA/users.csv" "$SEED_ACCOUNTS/users.csv"' "$seedCommand" || : ) $( grep -c -F '"$SEED_DATA/users.sshkeys.csv" "$SEED_ACCOUNTS/users.sshkeys.csv"' "$seedCommand" || : )" "1 1"
+checkAssert "the seed runs where the account lists alone hold users" \
+	"$( grep -c -F '[ -s "$SEED_DATA/users.csv" ] || [ -s "$SEED_ACCOUNTS/users.csv" ] || exit 0' "$seedCommand" || : )" "1"
+
+[ "$failCount" -eq 0 ] || { echo "$failCount check(s) failed" ; exit 1 ; }
+echo "all checks passed"

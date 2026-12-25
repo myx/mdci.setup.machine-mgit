@@ -52,7 +52,9 @@ Forgejo's INTERNAL_TOKEN is `TBD` in the instance `app.ini`, and the restart fra
 
 ## Account seeding
 
-The restart fragment runs `/usr/local/sbin/forgejo-seed` after Forgejo is up. It reads the instance's `users.csv`, `teams.members.csv` and `users.sshkeys.csv` from the deployed data directory. It creates or updates users, applies `is_admin` and the Google login id, resolves each team by its API id, enables all-repository access for the teams, adds team members and installs SSH keys.
+Every account the deploy installs on the host is a forge user. The restart fragment runs `/usr/local/sbin/forgejo-accounts`, which writes `users.csv` and `users.sshkeys.csv` into `/usr/local/etc/forgejo/accounts` from `USER_LIST`: each name with the full name and the authorised keys of its host account. A `wheel` member and `MDCI_USER` are forge admins. An account project gives its mail address and Google id as `<name>=<value>` words of `USER_EMAIL_LIST` and `USER_GOOGLE_LIST`; without them the address is `<name>@<host>` and no Google sign-in is tied to the user.
+
+The restart fragment then runs `/usr/local/sbin/forgejo-seed`. It reads those account lists, and the instance's own `users.csv`, `teams.members.csv` and `users.sshkeys.csv` from the deployed data directory. It creates or updates users, applies `is_admin` and the Google login id, resolves each team by its API id, enables all-repository access for the teams, adds team members and installs SSH keys.
 
 `MGIT_ORG` names the organization for team seeding. A host that seeds teams sets it; `mgit001` sets `dev`.
 
@@ -62,6 +64,7 @@ On the host, in `/usr/local/sbin`:
 
 | command | does |
 |---|---|
+| `forgejo-accounts` | writes the forge user and key lists from the accounts the deploy installed, for `forgejo-seed` |
 | `forgejo-rst` | lists, audits, syncs, creates, rotates and deletes RST tokens against the CSV registry, from `rst.env` |
 | `forgejo-rst-setup` | checks a deployed host works: it generates an admin token, deletes it, and changes the bot account's password, from `rst.env` |
 | `forgejo-rst.sh` | the implementation the two commands above call |

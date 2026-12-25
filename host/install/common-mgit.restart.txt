@@ -37,4 +37,6 @@ else
 	su -m git -c "forgejo admin auth update-oauth --id ${googleSourceId} --name Google --provider openidConnect --auto-discover-url https://accounts.google.com/.well-known/openid-configuration --key '${MGIT_OAUTH_CLIENT_ID}' --secret '${MGIT_OAUTH_CLIENT_SECRET}' --config /usr/local/etc/forgejo/conf/app.ini"
 fi
 
+# every account the deploy installed is a forge user: its lists are written fresh, then seeded
+/usr/local/sbin/forgejo-accounts /usr/local/etc/forgejo/accounts
 /usr/local/sbin/forgejo-seed
