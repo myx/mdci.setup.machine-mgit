@@ -1,10 +1,8 @@
 #!/usr/bin/env sh
 
-# users sign in with Google: missing client settings are reported, everything installs, and the Google login fails
+# users sign in with Google: the two client settings come from the instance project
 MGIT_OAUTH_CLIENT_ID="${MGIT_OAUTH_CLIENT_ID:-TBD}"
 MGIT_OAUTH_CLIENT_SECRET="${MGIT_OAUTH_CLIENT_SECRET:-TBD}"
-[ "${MGIT_OAUTH_CLIENT_ID}" != "TBD" ] || echo 'WARNING: MGIT_OAUTH_CLIENT_ID is not set in the instance project: the Google login will fail' >&2
-[ "${MGIT_OAUTH_CLIENT_SECRET}" != "TBD" ] || echo 'WARNING: MGIT_OAUTH_CLIENT_SECRET is not set in the instance project: the Google login will fail' >&2
 
 sysrc forgejo_enable=YES
 
@@ -29,9 +27,12 @@ for waitTurn in $( seq 60 ) ; do
 	sleep 2
 done
 
-# the Google sign-in source is created once and updated on every deploy
+# the Google sign-in source is created once and updated on every deploy, from the settings the instance gives.
+# With a setting missing the source stays as the forge holds it: a placeholder written there ends every Google sign-in.
 googleSourceId="$( su -m git -c 'forgejo admin auth list --config /usr/local/etc/forgejo/conf/app.ini' | awk -F'\t' '$2 == "Google" { print $1; }' )"
-if [ -z "$googleSourceId" ]; then
+if [ "${MGIT_OAUTH_CLIENT_ID}" = "TBD" ] || [ "${MGIT_OAUTH_CLIENT_SECRET}" = "TBD" ] ; then
+	echo 'WARNING: MGIT_OAUTH_CLIENT_ID or MGIT_OAUTH_CLIENT_SECRET is not set in the instance project: the Google sign-in source is left as it is' >&2
+elif [ -z "$googleSourceId" ]; then
 	su -m git -c "forgejo admin auth add-oauth --name Google --provider openidConnect --auto-discover-url https://accounts.google.com/.well-known/openid-configuration --key '${MGIT_OAUTH_CLIENT_ID}' --secret '${MGIT_OAUTH_CLIENT_SECRET}' --config /usr/local/etc/forgejo/conf/app.ini"
 else
 	su -m git -c "forgejo admin auth update-oauth --id ${googleSourceId} --name Google --provider openidConnect --auto-discover-url https://accounts.google.com/.well-known/openid-configuration --key '${MGIT_OAUTH_CLIENT_ID}' --secret '${MGIT_OAUTH_CLIENT_SECRET}' --config /usr/local/etc/forgejo/conf/app.ini"

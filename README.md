@@ -39,7 +39,7 @@ Declared by the instance project, as `image-install:context-variable:<NAME>:<ope
 
 ## Google sign-in
 
-Users sign in with Google. The restart fragment creates the Forgejo authentication source `Google` once, and updates it on every deploy, through `forgejo admin auth`. A missing setting is reported as a warning, everything else installs, and the Google login fails until the values are set.
+Users sign in with Google. The restart fragment creates the Forgejo authentication source `Google` once, and updates it on every deploy, through `forgejo admin auth`. With either setting missing the fragment reports one warning and leaves the source as the forge holds it: it adds none and updates none, so a sign-in that works keeps working. Everything else installs.
 
 | variable | where it is set |
 |---|---|
