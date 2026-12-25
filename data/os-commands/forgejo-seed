@@ -86,8 +86,25 @@ done | {
 			sourceId="$googleSourceId"
 		fi
 		password="$(forgejo generate secret SECRET_KEY | cut -c1-24)"
-		api_call POST "$API/admin/users" "200 201 422" "$(printf '{"username":"%s","full_name":"%s","email":"%s","login_name":"%s","source_id":0,"password":"%s","must_change_password":false,"send_notify":false}' "$username" "$fullname" "$email" "$google_oauth2_id" "$password")"
-		api_call PATCH "$API/admin/users/$username" "200" "$(printf '{"email":"%s","full_name":"%s","login_name":"%s","source_id":%s,"active":true,"admin":%s,"allow_create_organization":%s,"allow_git_hook":%s,"allow_import_local":%s,"must_change_password":false}' "$email" "$fullname" "$google_oauth2_id" "$sourceId" "$admin" "$admin" "$admin" "$admin")"
+		api_call POST "$API/admin/users" "200 201 422" "$(printf '{"username":"%s","full_name":"%s","email":"%s","login_name":"%s","source_id":0,"password":"%s","must_change_password":false,"send_notify":false}' "$username" "$fullname" "${email:-$username@$HOSTNAME}" "${google_oauth2_id:-null}" "$password")"
+		# a row that declares no mail or no Google id leaves them as the forge user holds them
+		userEmail="$email"
+		userLogin="$google_oauth2_id"
+		userSource="$sourceId"
+		if [ -z "$email" ] || [ -z "$google_oauth2_id" ] ; then
+			userJson="$( curl -sS "$API/users/$username" -H "Authorization: token $TOKEN" )" || userJson=
+			[ -n "$email" ] || userEmail="$( printf '%s' "$userJson" | jq -r '.email // empty' )"
+			if [ -z "$google_oauth2_id" ] ; then
+				userLogin="$( printf '%s' "$userJson" | jq -r '.login_name // empty' )"
+				userSource="$( printf '%s' "$userJson" | jq -r '.source_id // empty' )"
+				[ -n "$userLogin" ] || userLogin=null
+			fi
+			if [ -z "$userEmail" ] || [ -z "$userSource" ] ; then
+				echo "forgejo-seed: ERROR: the forge gave no mail or no sign-in source for $username, so they cannot be kept" >&2
+				exit 1
+			fi
+		fi
+		api_call PATCH "$API/admin/users/$username" "200" "$(printf '{"email":"%s","full_name":"%s","login_name":"%s","source_id":%s,"active":true,"admin":%s,"allow_create_organization":%s,"allow_git_hook":%s,"allow_import_local":%s,"must_change_password":false}' "$userEmail" "$fullname" "$userLogin" "$userSource" "$admin" "$admin" "$admin" "$admin")"
 	done
 }
 

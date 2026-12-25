@@ -22,8 +22,7 @@ printf '%s\n' '#!/bin/sh' 'case "$2" in' \
 	"	rig-deploy) echo \"rig-deploy:*:1003:1003:Rig Deploy:$checkRoot/home/rig-deploy:/bin/sh\" ;;" \
 	'	*) exit 2 ;;' 'esac' > "$checkRoot/bin/getent"
 printf '%s\n' '#!/bin/sh' 'case "$2" in' '	rig-one) echo "rig-one wheel" ;;' '	*) echo "$2" ;;' 'esac' > "$checkRoot/bin/id"
-printf '%s\n' '#!/bin/sh' 'echo rig-forge.example' > "$checkRoot/bin/hostname"
-chmod 755 "$checkRoot/bin/getent" "$checkRoot/bin/id" "$checkRoot/bin/hostname"
+chmod 755 "$checkRoot/bin/getent" "$checkRoot/bin/id"
 printf '%s\n' '# a comment' 'ssh-ed25519 AAAAone rig-one@mac' '' 'ssh-rsa AAAAtwo rig-one@box' > "$checkRoot/home/rig-one/.ssh/authorized_keys"
 printf '%s\n' 'ssh-rsa AAAAdeploy' > "$checkRoot/home/rig-deploy/.ssh/authorized_keys"
 
@@ -48,9 +47,9 @@ for checkShell in sh dash ; do
 		USER_EMAIL_LIST="rig-one=one@rig.example rig-onetime=wrong@rig.example" USER_GOOGLE_LIST="rig-one=1001" \
 		"$checkShell" "$accountsCommand" "$checkOut" 2> "$checkOut.err" || checkRc=$?
 	checkAssert "[$checkShell] it exits 0" "$checkRc" "0"
-	checkAssert "[$checkShell] the user list: a header, a wheel account and the deploy account as admins, the declared mail and Google id, and the host name where none is declared" \
+	checkAssert "[$checkShell] the user list: a header, a wheel account and the deploy account as admins, the declared mail and Google id, and both left empty where none is declared" \
 		"$( tr '\n' '|' < "$checkOut/users.csv" 2> /dev/null || : )" \
-		"username,fullname,email,is_admin,google_oauth2_id|rig-one,Rig One,one@rig.example,true,1001|rig-two,rig-two,rig-two@rig-forge.example,false,null|rig-deploy,Rig Deploy,rig-deploy@rig-forge.example,true,null|"
+		"username,fullname,email,is_admin,google_oauth2_id|rig-one,Rig One,one@rig.example,true,1001|rig-two,rig-two,,false,|rig-deploy,Rig Deploy,,true,|"
 	checkAssert "[$checkShell] the key list: a header and every authorised key of each account, no comment and no blank line" \
 		"$( tr '\n' '|' < "$checkOut/users.sshkeys.csv" 2> /dev/null || : )" \
 		"username,key|rig-one,ssh-ed25519 AAAAone rig-one@mac|rig-one,ssh-rsa AAAAtwo rig-one@box|rig-deploy,ssh-rsa AAAAdeploy|"
@@ -75,6 +74,10 @@ checkAssert "the seed reads the users and the keys of the account lists beside t
 	"$( grep -c -F '"$SEED_DATA/users.csv" "$SEED_ACCOUNTS/users.csv"' "$seedCommand" || : ) $( grep -c -F '"$SEED_DATA/users.sshkeys.csv" "$SEED_ACCOUNTS/users.sshkeys.csv"' "$seedCommand" || : )" "1 1"
 checkAssert "the seed reads the group members of the account lists beside the instance’s own" \
 	"$( grep -c -F '"$SEED_DATA/teams.members.csv" "$SEED_ACCOUNTS/teams.members.csv"' "$seedCommand" || : )" "1"
+checkAssert "the seed reads the forge user back once, and sets the mail, the sign-in name and its source from what it kept" \
+	"$( grep -c -F '"$API/users/$username"' "$seedCommand" || : ) $( grep -c -F '"$userEmail" "$fullname" "$userLogin" "$userSource"' "$seedCommand" || : )" "1 1"
+checkAssert "the seed makes a new user with the host name as its mail where the list declares none" \
+	"$( grep -c -F '"${email:-$username@$HOSTNAME}"' "$seedCommand" || : )" "1"
 checkAssert "the seed runs where the account lists alone hold users" \
 	"$( grep -c -F '[ -s "$SEED_DATA/users.csv" ] || [ -s "$SEED_ACCOUNTS/users.csv" ] || exit 0' "$seedCommand" || : )" "1"
 

@@ -4,6 +4,7 @@
 # Writes users.csv, users.sshkeys.csv and teams.members.csv into the folder, in the form forgejo-seed reads, from
 # the accounts the deploy installed on this host: each name of USER_LIST, with its full name and its authorised keys.
 # A wheel member and MDCI_USER are admins. USER_EMAIL_LIST and USER_GOOGLE_LIST hold <name>=<value> words.
+# A mail or a Google id nothing declares is written empty: forgejo-seed then keeps what the forge user holds.
 # An admin is a member of the group maintainers, every other account of the group contributors.
 
 set -e
@@ -13,7 +14,6 @@ umask 027
 [ -n "${1:-}" ] || { echo "forgejo-accounts: ERROR: usage: forgejo-accounts <folder>" >&2 ; exit 1 ; }
 
 mkdir -p "$1"
-accountHost="$( hostname )"
 accountEmails=" $( echo ${USER_EMAIL_LIST:-} ) "
 accountGoogles=" $( echo ${USER_GOOGLE_LIST:-} ) "
 
@@ -33,9 +33,9 @@ for accountName in ${USER_LIST:-} ; do
 	accountAdmin=false
 	[ "$accountName" != "${MDCI_USER:-}" ] || accountAdmin=true
 	case " $( id -Gn "$accountName" ) " in *" wheel "*) accountAdmin=true ;; esac
-	accountEmail="$accountName@$accountHost"
+	accountEmail=
 	case "$accountEmails" in *" $accountName="*) accountEmail="${accountEmails#* "$accountName"=}" ; accountEmail="${accountEmail%% *}" ;; esac
-	accountGoogle=null
+	accountGoogle=
 	case "$accountGoogles" in *" $accountName="*) accountGoogle="${accountGoogles#* "$accountName"=}" ; accountGoogle="${accountGoogle%% *}" ;; esac
 	echo "$accountName,${accountFull:-$accountName},$accountEmail,$accountAdmin,$accountGoogle" >> "$1/users.csv"
 	accountTeam=contributors
