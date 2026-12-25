@@ -76,8 +76,12 @@ checkAssert "the seed reads the group members of the account lists beside the in
 	"$( grep -c -F '"$SEED_DATA/teams.members.csv" "$SEED_ACCOUNTS/teams.members.csv"' "$seedCommand" || : )" "1"
 checkAssert "the seed reads the forge user back once, and sets the mail, the sign-in name and its source from what it kept" \
 	"$( grep -c -F '"$API/users/$username"' "$seedCommand" || : ) $( grep -c -F '"$userEmail" "$fullname" "$userLogin" "$userSource"' "$seedCommand" || : )" "1 1"
-checkAssert "the seed makes a new user with the host name as its mail where the list declares none" \
-	"$( grep -c -F '"${email:-$username@$HOSTNAME}"' "$seedCommand" || : )" "1"
+checkAssert "the seed makes up no mail address: a new user is made only where its row declares one" \
+	"$( grep -c -F '$username@$HOSTNAME' "$seedCommand" || : ) $( grep -c -F '[ -z "$email" ] || api_call POST "$API/admin/users"' "$seedCommand" || : )" "0 1"
+checkAssert "a row with no mail address, for a user the forge does not hold, makes none and says so" \
+	"$( grep -c -F 'WARNING: no mail address is declared for $username and the forge holds no such user: none is made' "$seedCommand" || : )" "1"
+checkAssert "a group member or a key of a user the forge does not hold is passed over" \
+	"$( grep -c -F '"$API/teams/$teamId/members/$member" "204 404 422"' "$seedCommand" || : ) $( grep -c -F '"$API/admin/users/$username/keys" "200 201 404 422"' "$seedCommand" || : )" "1 1"
 checkAssert "the seed keeps the account it acts as a site admin, whatever a list says of it" \
 	"$( grep -c -F '[ "$username" != "$ADMIN" ] || admin=true' "$seedCommand" || : )" "1"
 checkAssert "the seed stops before the lists, naming the fault, where the account it acts as is no site admin" \

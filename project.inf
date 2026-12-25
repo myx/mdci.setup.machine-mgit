@@ -17,6 +17,9 @@ Provides: \
 	image-install:deploy-sync-files:forgejo-data:/usr/local/etc/forgejo/data \
 	\
 	image-install:context-variable:FREEBSD_PKG_LATEST:define:YES \
+	\
+	image-install:context-variable:USER_EMAIL_LIST:declared:install-user-username:install-user-email \
+	image-install:context-variable:USER_GOOGLE_LIST:declared:install-user-username:install-user-google-oauth2-id \
 
 Declares: \
 	custom-commands-path:sh-scripts \

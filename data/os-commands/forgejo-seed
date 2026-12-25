@@ -94,7 +94,8 @@ done | {
 			sourceId="$googleSourceId"
 		fi
 		password="$(forgejo generate secret SECRET_KEY | cut -c1-24)"
-		api_call POST "$API/admin/users" "200 201 422" "$(printf '{"username":"%s","full_name":"%s","email":"%s","login_name":"%s","source_id":0,"password":"%s","must_change_password":false,"send_notify":false}' "$username" "$fullname" "${email:-$username@$HOSTNAME}" "${google_oauth2_id:-null}" "$password")"
+		# a new user is made only with the mail address its row declares: the seed makes up none
+		[ -z "$email" ] || api_call POST "$API/admin/users" "200 201 422" "$(printf '{"username":"%s","full_name":"%s","email":"%s","login_name":"%s","source_id":0,"password":"%s","must_change_password":false,"send_notify":false}' "$username" "$fullname" "$email" "${google_oauth2_id:-null}" "$password")"
 		# a row that declares no mail or no Google id leaves them as the forge user holds them
 		userEmail="$email"
 		userLogin="$google_oauth2_id"
@@ -106,6 +107,10 @@ done | {
 				userLogin="$( printf '%s' "$userJson" | jq -r '.login_name // empty' )"
 				userSource="$( printf '%s' "$userJson" | jq -r '.source_id // empty' )"
 				[ -n "$userLogin" ] || userLogin=null
+			fi
+			if [ -z "$email" ] && [ -z "$userEmail" ] ; then
+				echo "forgejo-seed: WARNING: no mail address is declared for $username and the forge holds no such user: none is made" >&2
+				continue
 			fi
 			if [ -z "$userEmail" ] || [ -z "$userSource" ] ; then
 				echo "forgejo-seed: ERROR: the forge gave no mail or no sign-in source for $username, so they cannot be kept" >&2
@@ -155,7 +160,8 @@ done | {
 			echo "forgejo-seed: ERROR: no id for team $team in $ORG" >&2
 			exit 1
 		fi
-		api_call PUT "$API/teams/$teamId/members/$member" "204 422"
+		# 404: the forge holds no such user, which the user rows above have said already
+		api_call PUT "$API/teams/$teamId/members/$member" "204 404 422"
 	done
 }
 
@@ -167,7 +173,8 @@ if [ -s "$SEED_DATA/users.sshkeys.csv" ] || [ -s "$SEED_ACCOUNTS/users.sshkeys.c
 			[ -n "$username" ] || continue
 			# one title per key: the comment it carries, the host name where it has none
 			case "$key" in (*" "*" "*) keyTitle="${key#* * }" ;; (*) keyTitle="$HOSTNAME" ;; esac
-			api_call POST "$API/admin/users/$username/keys" "200 201 422" "$(printf '{"title":"%s","key":"%s"}' "$keyTitle" "$key")"
+			# 404: the forge holds no such user, which the user rows above have said already
+			api_call POST "$API/admin/users/$username/keys" "200 201 404 422" "$(printf '{"title":"%s","key":"%s"}' "$keyTitle" "$key")"
 		done
 	}
 fi
