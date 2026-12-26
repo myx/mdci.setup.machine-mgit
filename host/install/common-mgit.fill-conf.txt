@@ -1,0 +1,22 @@
+#!/usr/bin/env sh
+
+# runs in the staged conf folder: fills the role's app.ini and rst.env from the instance's MGIT_ variables
+if grep -q '@MGIT_' app.ini rst.env ; then
+	if [ -z "$MGIT_ORG" ] || [ -z "$MGIT_DOMAIN" ] || [ -z "$MGIT_HTTP_PORT" ] || [ -z "$MGIT_SSH_LISTEN_PORT" ] ; then
+		echo 'ERROR: MGIT_ORG, MGIT_DOMAIN, MGIT_HTTP_PORT or MGIT_SSH_LISTEN_PORT is not set: the live conf is kept' >&2
+		# a staged file that is removed would be deleted on the forge, and a placeholder would break it
+		[ ! -f /usr/local/etc/forgejo/conf/app.ini ] || cp /usr/local/etc/forgejo/conf/app.ini app.ini
+		[ ! -f /usr/local/etc/forgejo/conf/rst.env ] || cp /usr/local/etc/forgejo/conf/rst.env rst.env
+		exit 1
+	fi
+	sed -i.fill \
+		-e "s|@MGIT_APP_NAME@|${MGIT_APP_NAME:-Mgit $MGIT_ORG}|" \
+		-e "s|@MGIT_DOMAIN@|$MGIT_DOMAIN|" \
+		-e "s|@MGIT_SSH_DOMAIN@|${MGIT_SSH_DOMAIN:-$MGIT_DOMAIN}|" \
+		-e "s|@MGIT_HTTP_PORT@|$MGIT_HTTP_PORT|" \
+		-e "s|@MGIT_SSH_LISTEN_PORT@|$MGIT_SSH_LISTEN_PORT|" \
+		-e "s|@MGIT_SSH_PORT@|${MGIT_SSH_PORT:-$MGIT_SSH_LISTEN_PORT}|" \
+		-e "s|@MGIT_ADMIN_USER@|${MGIT_ADMIN_USER:-mdci-bot}|" \
+		app.ini rst.env || { rm -f app.ini.fill rst.env.fill ; exit 1 ; }
+	rm -f app.ini.fill rst.env.fill
+fi

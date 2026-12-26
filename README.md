@@ -22,10 +22,11 @@ Maintainer notes: `MAGIC.md`. Operator reference for the RST tooling and the OAu
 
 ## What the host supplies
 
-- `data/forgejo-conf/` — `app.ini` and `rst.env`, deployed to `/usr/local/etc/forgejo/conf`.
+- The `MGIT_` variables that fill the common `app.ini` and `rst.env`: `MGIT_ORG`, `MGIT_DOMAIN`, `MGIT_HTTP_PORT` and `MGIT_SSH_LISTEN_PORT` are needed. `MGIT_APP_NAME` (`Mgit <org>`), `MGIT_SSH_DOMAIN` (the domain), `MGIT_SSH_PORT` (the listen port) and `MGIT_ADMIN_USER` (`mdci-bot`) have defaults.
+- `data/forgejo-conf/` — only where the role's `app.ini` or `rst.env` does not fit: a file of the same name replaces it whole. Both are deployed to `/usr/local/etc/forgejo/conf`.
 - `data/forgejo-data/` — the RST token registry CSVs, deployed to `/usr/local/etc/forgejo/data`.
 
-Both are collected from the host project by the `**` selector, so this package declares the pair and carries neither directory. `data/os-commands/` holds `forgejo-rst`, `forgejo-rst-setup` and `forgejo-rst.sh`; the FreeBSD floor collects that directory for every project, so no declaration is needed here.
+Both folders are collected by the `**` selector, from this package and then the host project. `data/os-commands/` holds `forgejo-rst`, `forgejo-rst-setup` and `forgejo-rst.sh`; the FreeBSD floor collects that directory for every project, so no declaration is needed here.
 
 ## Inputs
 

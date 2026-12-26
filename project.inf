@@ -11,6 +11,7 @@ Provides: \
 	image-install:exec-update-after:host/install/common-mgit.restart.txt \
 	\
 	image-prepare:sync-source-files:**:data/forgejo-conf:forgejo-conf \
+	image-install:deploy-patch-script-prefix:.:host/install/common-mgit.fill-conf.txt:forgejo-conf \
 	image-install:deploy-patch-script-prefix:.:host/install/common-mgit.keep-secrets.txt:forgejo-conf \
 	image-install:deploy-sync-files:forgejo-conf:/usr/local/etc/forgejo/conf \
 	\
