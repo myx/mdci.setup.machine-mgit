@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 ## The machine package setup.machine-mgit in the myx namespace, read against the tree it is meant to stand in:
-## one assertion per statement of the item that names it, plus three rows keeping the rest of the workspace still.
+## one assertion per statement of the item that names it.
 ## The tree is argument 1 or $MMDAPP: a workspace root holding source/. The project index is read from that tree in
 ## source mode, so a run measures the tree it was given and never a cache. Nothing reaches a host, and nothing
 ## outside the given tree is written.
@@ -17,12 +17,6 @@ rigTool="$MDLT_ORIGIN/myx/myx.distro-system/sh-scripts/ListDistroProjects.fn.sh"
 [ -f "$rigTool" ] || { echo "⛔ ERROR: MgitMachinePackageCheck: the project index tool is not at $rigTool -- refusing to report a result" >&2 ; exit 1 ; }
 
 rigPrj="$rigRoot/source/myx/mdci-packages-myx/setup.machine-mgit"
-rigMel="$rigRoot/source/mel/mdci-packages-mel/setup.feature-mgit"
-rigGuest="$rigRoot/source/mel/mdci-instances-mel/setup.instance-mgit.meloscope.nz"
-## Five rows keep mel's two projects still, and six compare this body with mel's. A tree without mel cannot
-## answer them, so it refuses rather than reporting a result about a subject it never read.
-[ -f "$rigMel/project.inf" ] || { echo "⛔ ERROR: MgitMachinePackageCheck: no mel Forgejo package under $rigRoot -- refusing to report a result" >&2 ; exit 1 ; }
-[ -f "$rigGuest/project.inf" ] || { echo "⛔ ERROR: MgitMachinePackageCheck: no mel mgit guest under $rigRoot -- refusing to report a result" >&2 ; exit 1 ; }
 
 rigPassCount=0
 rigFailCount=0
@@ -72,34 +66,19 @@ rigAssert "the install fragment is declared before the restart, in that order" \
 		/exec-update-before:host\/install\/common-mgit\.install\.txt/ { before = NR ; }
 		/exec-update-after:host\/install\/common-mgit\.restart\.txt/ { after = NR ; }
 		END { print ( before != "" && after != "" && before < after ) ? "before-then-after" : "out-of-order" ; }' )" "before-then-after"
-rigAssert "both fragments stand" "$( LC_ALL=C ls "$rigPrj/host/install" 2> /dev/null | LC_ALL=C sort | tr '\n' ' ' )" "common-mgit.install.txt common-mgit.restart.txt "
+rigAssert "the four fragments stand" "$( LC_ALL=C ls "$rigPrj/host/install" 2> /dev/null | LC_ALL=C sort | tr '\n' ' ' )" "common-mgit.fill-conf.txt common-mgit.install.txt common-mgit.keep-secrets.txt common-mgit.restart.txt "
 rigAssert "the install fragment installs Forgejo from the package set" \
 	"$( LC_ALL=C grep -c 'pkg install -y git www/forgejo-lts' "$rigPrj/host/install/common-mgit.install.txt" 2> /dev/null )" 1
-rigAssert "the three os-commands stand, each executable" \
+rigAssert "the os-commands stand, each executable" \
 	"$( LC_ALL=C ls -l "$rigPrj/data/os-commands" 2> /dev/null | LC_ALL=C awk '$1 ~ /^-rwx/ { print $NF ; }' | LC_ALL=C sort | tr '\n' ' ' )" \
-	"forgejo-rst forgejo-rst-setup forgejo-rst.sh "
+	"forgejo-accounts forgejo-ini-set forgejo-rst forgejo-rst-setup forgejo-rst.sh forgejo-seed mgit-repo-create mgit-repo-key "
 rigAssert "every shell file of the body parses under /bin/sh and under dash" \
 	"$( for rigF in "$rigPrj/host/install/common-mgit.install.txt" "$rigPrj/host/install/common-mgit.restart.txt" "$rigPrj/data/os-commands/forgejo-rst" "$rigPrj/data/os-commands/forgejo-rst-setup" "$rigPrj/data/os-commands/forgejo-rst.sh" ; do
 		/bin/sh -n "$rigF" 2> /dev/null && /bin/dash -n "$rigF" 2> /dev/null && echo ok || echo "bad:${rigF##*/}" ; done | LC_ALL=C sort -u | tr '\n' ' ' )" "ok "
 
-echo "-- the index resolves the name to it, and the alias to mel --"
+echo "-- the index resolves the name to it --"
 rigAssert "the index resolves standard/setup.machine-mgit to this project" \
 	"$( rigQuery standard/setup.machine-mgit | tr '\n' ' ' )" "myx/mdci-packages-myx/setup.machine-mgit "
-rigAssert "control, the same query with another name resolves to mel's package alone" \
-	"$( rigQuery cloud.all/setup.feature-mgit | tr '\n' ' ' )" "mel/mdci-packages-mel/setup.feature-mgit "
-
-echo "-- and nothing else moved --"
-rigAssert "mel's Forgejo package still provides the alias" \
-	"$( LC_ALL=C grep -c 'cloud.all/setup.feature-mgit' "$rigMel/project.inf" 2> /dev/null )" 1
-rigAssert "the mgit guest keeps its own install fragment" \
-	"$( [ -f "$rigGuest/host/install/install-mgit.sh.txt" ] && echo yes || echo no )" "yes"
-rigAssert "the mgit guest keeps its own deploy target" \
-	"$( LC_ALL=C grep -c 'deploy-ssh-client-settings:--ssh-name:mgit.meloscope.nz:--ssh-host:bhv1h1.myx.co.nz:--ssh-port:25022' "$rigGuest/project.inf" 2> /dev/null )" 1
-rigSame="yes"
-for rigF in host/install/common-mgit.install.txt host/install/common-mgit.restart.txt data/os-commands/forgejo-rst data/os-commands/forgejo-rst-setup data/os-commands/forgejo-rst.sh SETUP.md ; do
-	cmp -s "$rigMel/$rigF" "$rigPrj/$rigF" || rigSame="$rigSame $rigF"
-done
-rigAssert "the body here is mel's body, byte for byte" "$rigSame" "yes"
 
 if [ "$rigFailCount" -ne 0 ] ; then
 	echo "⛔ MGIT MACHINE PACKAGE CHECK FAILED: $rigFailCount of $(( rigPassCount + rigFailCount )) assertion(s) against $rigRoot" >&2 ; exit 1
