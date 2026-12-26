@@ -53,9 +53,9 @@ for checkShell in sh dash ; do
 	checkAssert "[$checkShell] the key list: a header and every authorised key of each account, no comment and no blank line" \
 		"$( tr '\n' '|' < "$checkOut/users.sshkeys.csv" 2> /dev/null || : )" \
 		"username,key|rig-one,ssh-ed25519 AAAAone rig-one@mac|rig-one,ssh-rsa AAAAtwo rig-one@box|rig-deploy,ssh-rsa AAAAdeploy|"
-	checkAssert "[$checkShell] the group list: a header, each admin a maintainer and every other account a contributor" \
+	checkAssert "[$checkShell] the group list: a header, and every account a maintainer, admin or not" \
 		"$( tr '\n' '|' < "$checkOut/teams.members.csv" 2> /dev/null || : )" \
-		"team,member|maintainers,rig-one|contributors,rig-two|maintainers,rig-deploy|"
+		"team,member|maintainers,rig-one|maintainers,rig-two|maintainers,rig-deploy|"
 	checkAssert "[$checkShell] a name that is no forge user name and a name with no host account are each skipped with a warning" \
 		"$( grep -c 'WARNING: account Rig_Bad ' "$checkOut.err" || : ) $( grep -c 'WARNING: account rig-gone ' "$checkOut.err" || : )" "1 1"
 	checkRc=0

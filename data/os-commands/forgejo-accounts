@@ -5,7 +5,7 @@
 # the accounts the deploy installed on this host: each name of USER_LIST, with its full name and its authorised keys.
 # A wheel member and MDCI_USER are admins. USER_EMAIL_LIST and USER_GOOGLE_LIST hold <name>=<value> words.
 # A mail or a Google id nothing declares is written empty: forgejo-seed then keeps what the forge user holds.
-# An admin is a member of the group maintainers, every other account of the group contributors.
+# Every account is a member of the group maintainers, admin or not: the instance requires it in full.
 
 set -e
 
@@ -38,9 +38,7 @@ for accountName in ${USER_LIST:-} ; do
 	accountGoogle=
 	case "$accountGoogles" in *" $accountName="*) accountGoogle="${accountGoogles#* "$accountName"=}" ; accountGoogle="${accountGoogle%% *}" ;; esac
 	echo "$accountName,${accountFull:-$accountName},$accountEmail,$accountAdmin,$accountGoogle" >> "$1/users.csv"
-	accountTeam=contributors
-	[ "$accountAdmin" != true ] || accountTeam=maintainers
-	echo "$accountTeam,$accountName" >> "$1/teams.members.csv"
+	echo "maintainers,$accountName" >> "$1/teams.members.csv"
 	[ ! -r "$accountHome/.ssh/authorized_keys" ] || \
 		awk -v accountName="$accountName" '$1 ~ /^(ssh-|ecdsa-|sk-)/ { print accountName "," $0 ; }' "$accountHome/.ssh/authorized_keys" >> "$1/users.sshkeys.csv"
 done
