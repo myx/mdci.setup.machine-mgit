@@ -47,7 +47,6 @@ The heading is the stale wording: the pair comes from the deploy client, not the
 
 ## Generated forge seed CSVs
 
-
 `builders/image-prepare/3880-forge-seed-csvs.sh` writes `users.csv`, `users.sshkeys.csv`, `users.aliases.csv`, `teams.members.csv` and the mark `users.csv.generated` for each forge project that declares `image-prepare:forge-seed-csvs`. They go to the project's export folder, and the project takes them with `image-prepare:sync-export-files:<project path>:forgejo-data` in `Provides`. The export folder is copied after the source files, so a generated file overwrites a hand-written one under `data/forgejo-data/`.
 
 With the mark in the seed data folder, `forgejo-seed` leaves out the lists `forgejo-accounts` writes from the host accounts.
@@ -67,5 +66,6 @@ The forge users are the account projects behind the forge project's `accounts/` 
 - `is_admin` is `true` for an account required with the `:admins` tag anywhere in the forge's own account requirements and declarations.
 - A sixth column `readers` is written for an account required with the `:readers` tag, and left out otherwise.
 - `image-prepare:forge-seed-csvs:team:<team>:accounts/<name>` in `Declares` puts the users behind `accounts/<name>` in `<team>`. Lines naming one team add up. A team holds only forge users.
+- Every account behind the forge project’s own `accounts/` requirements is a member of `maintainers`. A declared user is not, unless a team line names it.
 - Rows are sorted by login, then keys in line order, and teams by name.
 - A missing key file, a line that is no public key, a missing name or mail line, a comma, quote or backslash in a value, two accounts under one login, two keys of one user under one title, or an unprovided `accounts/` value stops the build, with no CSV of that forge written.

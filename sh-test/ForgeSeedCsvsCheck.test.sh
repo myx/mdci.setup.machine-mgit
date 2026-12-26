@@ -210,6 +210,8 @@ cat > "$fixRoot/expected/teams.members.csv" <<-'EOF'
 	acl-developers,a.alpha
 	acl-developers,bravo
 	acl-developers,c.charlie
+	maintainers,a.alpha
+	maintainers,fx-bot
 EOF
 
 cat > "$fixRoot/expected/users.aliases.csv" <<-'EOF'

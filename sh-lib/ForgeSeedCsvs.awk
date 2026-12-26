@@ -88,6 +88,7 @@ END {
 	if (refusedRun) exit 1
 
 	for (reqNo = 1 ; reqNo <= requireCount[forgeProject] ; reqNo++) collectAccounts(requireValue[forgeProject, reqNo], forgeSet)
+	for (ownerName in forgeSet) requiredSet[ownerName] = 1
 	# declared users are forge users only: the project does not require them, so no host account is made
 	for (userNo = 1 ; userNo <= userCount ; userNo++) collectAccounts(userValue[userNo], forgeSet)
 
@@ -189,6 +190,7 @@ END {
 
 	# users.csv is composed by now, so a tag met in a team closure changes nothing
 	teamCount = 0
+	teamAccounts["maintainers"] = teamAccounts["maintainers"]
 	for (teamName in teamAccounts) teamList[++teamCount] = teamName
 	sortList(teamList, teamCount)
 	teamsText = "teamname,username\n"
@@ -201,6 +203,7 @@ END {
 			collectAccounts(accountList[partNo], oneSet)
 			for (ownerName in oneSet) memberSet[ownerName] = 1
 		}
+		if (teamList[teamNo] == "maintainers") for (ownerName in requiredSet) memberSet[ownerName] = 1
 		# a team holds only users the forge itself requires
 		for (loginNo = 1 ; loginNo <= loginCount ; loginNo++) {
 			if (loginOwner[loginList[loginNo]] in memberSet) teamsText = teamsText teamList[teamNo] "," loginList[loginNo] "\n"
