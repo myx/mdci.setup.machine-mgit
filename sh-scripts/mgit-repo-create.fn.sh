@@ -11,6 +11,16 @@ MgitRepoCreate(){
 	[ "$#" -gt 1 ] || { echo "$MDSC_CMD: ⛔ ERROR: usage: mgit-repo-create <forge project> <org>/<name>..." >&2 ; return 1 ; }
 	shift
 
+	local projectVars orgList repoSpec
+	projectVars="$( DeployProjectSsh.fn.sh --project "$forgeProject" --print-context-variables --export )" || return 1
+	orgList="$( unset MGIT_ORG MGIT_ORG_LIST ; eval "$projectVars" ; echo ${MGIT_ORG_LIST-} ${MGIT_ORG-} )"
+	for repoSpec in "$@" ; do
+		case " $orgList " in
+			(*" ${repoSpec%%/*} "*) ;;
+			(*) echo "$MDSC_CMD: ⛔ ERROR: ${repoSpec%%/*} is no org of $forgeProject, which names: ${orgList:-none}" >&2 ; return 1 ;;
+		esac
+	done
+
 	{
 		printf 'set --' ; printf ' %q' "$@" ; printf '\n'
 		cat "$( dirname "${BASH_SOURCE[0]}" )/../data/os-commands/mgit-repo-create"

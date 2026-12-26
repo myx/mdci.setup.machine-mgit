@@ -112,5 +112,19 @@ checkAssert "the seed makes each org of MGIT_ORG_LIST" "$( seedOrgs MGIT_ORG_LIS
 checkAssert "the seed takes MGIT_ORG alone as a list of one" "$( seedOrgs MGIT_ORG=rig-old )" "rig-old "
 checkAssert "the seed makes no org where the instance names none" "$( seedOrgs )" ""
 
+printf '%s\n' '#!/bin/sh' 'for rigWord in "$@" ; do' '	case "$rigWord" in' \
+	'		-w) rigCode=yes ;;' \
+	'		*/teams\?*) rigList=yes ;;' \
+	'		*/orgs/*/teams) rigOrg="${rigWord%/teams}" ;;' \
+	'		*\"special\"*) rigSpecial=yes ;;' \
+	'		*/members/*) echo "${rigWord##*/teams/}" >> "$RIG_LOG" ; rigStatus=204 ;;' '	esac' 'done' \
+	'[ -z "${rigSpecial-}" ] || [ -z "${rigOrg-}" ] || echo "special@${rigOrg##*/}" >> "$RIG_LOG"' \
+	'[ -z "${rigList-}" ] || echo "[{\"name\":\"maintainers\",\"id\":1},{\"name\":\"contributors\",\"id\":2},{\"name\":\"special\",\"id\":3}]"' \
+	'[ -z "${rigCode-}" ] || echo "${rigStatus:-200}"' > "$checkRoot/seed-bin/curl"
+printf '%s\n' 'team,member' 'maintainers,u-all' 'rig-one/special,u-one' 'rig-two/maintainers,u-two' > "$checkRoot/seed-data/teams.members.csv"
+checkAssert "a group row with an org is taken for that org alone, one with none for every org" \
+	"$( seedOrgs MGIT_ORG_LIST="$( printf '%s\n' rig-one rig-two )" )" \
+	"1/members/u-all special@rig-one 3/members/u-one 1/members/u-all 1/members/u-two "
+
 [ "$failCount" -eq 0 ] || { echo "$failCount check(s) failed" ; exit 1 ; }
 echo "all checks passed"

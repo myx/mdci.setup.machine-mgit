@@ -152,6 +152,9 @@ for ORG in ${MGIT_ORG_LIST-} ${MGIT_ORG-} ; do
 	done | {
 		while IFS=, read -r team member ; do
 			[ -n "$team" ] || continue
+			case "$team" in
+				(*/*) [ "${team%%/*}" = "$ORG" ] || continue ; team="${team#*/}" ;;
+			esac
 			# the default groups keep their settings: a list only names their members
 			case "$team" in
 				(maintainers|contributors) ;;

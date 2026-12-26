@@ -88,6 +88,9 @@ printf '%s\n' 'JWT_SECRET = TBD' > "$checkRoot/app.ini" ; rm -f "$checkRoot/live
 check "a first install, with no live conf, is left as shipped" '[ -f "$checkRoot/keep" ] && [ "$( cat "$checkRoot/app.ini" )" = "JWT_SECRET = TBD" ] && ! grep -q "^exit" "$checkRoot/keep.out"'
 printf '%s\n' 'JWT_SECRET = live-jwt' > "$checkRoot/live.ini" ; rm -f "$checkRoot/app.ini" ; mkdir "$checkRoot/app.ini"
 check "a staged conf that cannot be rewritten ends non-zero" '[ -f "$checkRoot/keep" ] && ! ( cd "$checkRoot" && sh ./keep > /dev/null 2>&1 )'
+rmdir "$checkRoot/app.ini" ; printf '%s\n' 'JWT_SECRET = a|b&c\d' > "$checkRoot/live.ini" ; printf '%s\n' 'JWT_SECRET = TBD' > "$checkRoot/app.ini"
+[ ! -f "$checkRoot/keep" ] || ( cd "$checkRoot" && sh ./keep > /dev/null 2>&1 ) || :
+check "a live value holding sed characters is carried as it is" '[ "$( cat "$checkRoot/app.ini" )" = "JWT_SECRET = a|b&c\\d" ]'
 check "the role runs it on the staged conf, before the sync" 'grep -q -F "image-install:deploy-patch-script-prefix:.:host/install/common-mgit.keep-secrets.txt:forgejo-conf" "$machineRoot/project.inf"'
 
 echo "$failCount failed"

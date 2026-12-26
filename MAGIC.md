@@ -33,6 +33,7 @@ The heading is the stale wording: the pair comes from the deploy client, not the
 - It reads `users.csv`, `teams.members.csv`, `users.sshkeys.csv` and `users.aliases.csv` from `DATA_PATH` (from `rst.env`, normally `/usr/local/etc/forgejo/data`).
 - It applies `is_admin`, the Google login id and the Google auth-source id; resolves a team by its API id; sets `includes_all_repositories`; adds team members; adds SSH keys.
 - `MGIT_ORG_LIST` names the organizations, filled with `ensure`; `MGIT_ORG` is read as a list of one. With neither set the seed makes no organization.
+- A group row named `<org>/<group>` is that organization's alone. A bare name is every organization's.
 - The package installs `jq` for the team-id lookup.
 
 ## Where a tenant name does not appear
@@ -43,6 +44,7 @@ The heading is the stale wording: the pair comes from the deploy client, not the
 ## Forge commands
 
 - `mgit-repo-create.fn.sh <forge project> <org>/<name>...` and `mgit-repo-key.fn.sh <forge project> <title> <public key file> <org>/<name>...` run from any workspace that holds this package and the forge's instance project. Each sends its half under `data/os-commands/` over that project's ssh target, as `root`.
+- `mgit-repo-create.fn.sh` sends nothing where one of the organizations is not in the project's `MGIT_ORG_LIST` or `MGIT_ORG`.
 - `forgejo-seed` titles each account SSH key with the key's own comment. Forgejo refuses a second key under a used title, and the seed accepts that refusal as done.
 
 ## Generated forge seed CSVs
