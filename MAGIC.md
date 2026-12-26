@@ -30,7 +30,7 @@ The heading is the stale wording: the pair comes from the deploy client, not the
 ## Seed import
 
 - `data/os-commands/forgejo-seed` runs from `common-mgit.restart.txt` after Forgejo starts.
-- It reads `users.csv`, `teams.members.csv` and `users.sshkeys.csv` from `DATA_PATH` (from `rst.env`, normally `/usr/local/etc/forgejo/data`).
+- It reads `users.csv`, `teams.members.csv`, `users.sshkeys.csv` and `users.aliases.csv` from `DATA_PATH` (from `rst.env`, normally `/usr/local/etc/forgejo/data`).
 - It applies `is_admin`, the Google login id and the Google auth-source id; resolves a team by its API id; sets `includes_all_repositories`; adds team members; adds SSH keys.
 - `MGIT_ORG` names the organization. The mgit001 instance supplies `dev`.
 - The package installs `jq` for the team-id lookup.
@@ -48,7 +48,7 @@ The heading is the stale wording: the pair comes from the deploy client, not the
 ## Generated forge seed CSVs
 
 
-`builders/image-prepare/3880-forge-seed-csvs.sh` writes `users.csv`, `users.sshkeys.csv`, `teams.members.csv` and the mark `users.csv.generated` for each forge project that declares `image-prepare:forge-seed-csvs`. They go to the project's export folder, and the project takes them with `image-prepare:sync-export-files:<project path>:forgejo-data` in `Provides`. The export folder is copied after the source files, so a generated file overwrites a hand-written one under `data/forgejo-data/`.
+`builders/image-prepare/3880-forge-seed-csvs.sh` writes `users.csv`, `users.sshkeys.csv`, `users.aliases.csv`, `teams.members.csv` and the mark `users.csv.generated` for each forge project that declares `image-prepare:forge-seed-csvs`. They go to the project's export folder, and the project takes them with `image-prepare:sync-export-files:<project path>:forgejo-data` in `Provides`. The export folder is copied after the source files, so a generated file overwrites a hand-written one under `data/forgejo-data/`.
 
 With the mark in the seed data folder, `forgejo-seed` leaves out the lists `forgejo-accounts` writes from the host accounts.
 
@@ -61,6 +61,7 @@ The forge users are the account projects behind the forge project's `accounts/` 
 | `mdci-account:fullname:<name>` | `users.csv` `fullname` | exactly one, `+` is a space |
 | `mdci-account:google-oauth2-id:<id>` | `users.csv` `google_oauth2_id` | at most one, `null` when absent |
 | `mdci-account:ssh-key:<path>` | `users.sshkeys.csv` `key` | any number, one row a key line of the file |
+| `mdci-account:email-alias:<address>` | `users.aliases.csv` `email` | any number, a further address of the user; an address declared twice is refused; the seed adds it and never removes one |
 
 - A key with no comment takes the login as its comment. Where two keys of one user share the first word of the comment, each gets `:<key file name>` after that word.
 - `is_admin` is `true` for an account required with the `:admins` tag anywhere in the forge's own account requirements and declarations.

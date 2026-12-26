@@ -1,6 +1,6 @@
 #!/usr/bin/awk -f
 #
-# Writes users.csv, users.sshkeys.csv, teams.members.csv and users.csv.generated of one forge project.
+# Writes users.csv, users.sshkeys.csv, users.aliases.csv, teams.members.csv and users.csv.generated of one forge project.
 # Takes: -v forgeProject= -v sourceRoot= -v outDir= , then three index files of "<project> <value>"
 # rows: requires, provides, declares. Writes nothing when anything is refused. Contract: MAGIC.md.
 
@@ -124,8 +124,14 @@ END {
 	if (!loginCount) refuse("no account is required")
 	sortList(loginList, loginCount)
 
+	for (loginNo = 1 ; loginNo <= loginCount ; loginNo++) {
+		ownerName = loginOwner[loginList[loginNo]]
+		mailOwner[tolower(oneValue(ownerName, "mdci-account:email", 1))] = ownerName
+	}
+
 	usersText = "username,fullname,email,is_admin,google_oauth2_id\n"
 	keysText = "username,key\n"
+	aliasText = "username,email\n"
 	for (loginNo = 1 ; loginNo <= loginCount ; loginNo++) {
 		loginName = loginList[loginNo]
 		ownerName = loginOwner[loginName]
@@ -136,6 +142,13 @@ END {
 			"," (ownerName in taggedAdmin ? "true" : "false") "," (googleId == "" ? "null" : googleId) \
 			(ownerName in taggedReader ? ",readers" : "") "\n"
 
+		for (aliasNo = 1 ; aliasNo <= lineCount[ownerName, "mdci-account:email-alias"] ; aliasNo++) {
+			aliasMail = lineText[ownerName, "mdci-account:email-alias", aliasNo]
+			if (aliasMail !~ /^[^@",\\]+@[^@",\\]+$/) refuse(ownerName ": mdci-account:email-alias is no mail address")
+			if (tolower(aliasMail) in mailOwner) refuse("address " aliasMail " is declared twice: " mailOwner[tolower(aliasMail)] ", " ownerName)
+			mailOwner[tolower(aliasMail)] = ownerName
+			aliasText = aliasText loginName "," aliasMail "\n"
+		}
 		rowCount = 0
 		split("", wordCount)
 		split("", titleSeen)
@@ -195,6 +208,7 @@ END {
 	}
 	printf "%s", usersText > (outDir "/users.csv")
 	printf "%s", keysText > (outDir "/users.sshkeys.csv")
+	printf "%s", aliasText > (outDir "/users.aliases.csv")
 	printf "%s", teamsText > (outDir "/teams.members.csv")
 	# forgejo-seed reads this mark: a generated list is the whole set of users
 	printf "" > (outDir "/users.csv.generated")

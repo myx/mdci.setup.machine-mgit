@@ -91,6 +91,8 @@ fixBuild(){
 			mdci-account:fullname:Anna+Alpha \
 			mdci-account:username:alpha \
 			mdci-account:email:a.alpha@fx.test \
+			mdci-account:email-alias:anna@old.test \
+			mdci-account:email-alias:a.alpha@other.test \
 			mdci-account:ssh-key:keys/alpha/one.pub \
 			mdci-account:ssh-key:keys/alpha/two \
 			mdci-account:google-oauth2-id:1001 \
@@ -210,8 +212,14 @@ cat > "$fixRoot/expected/teams.members.csv" <<-'EOF'
 	acl-developers,c.charlie
 EOF
 
+cat > "$fixRoot/expected/users.aliases.csv" <<-'EOF'
+	username,email
+	a.alpha,anna@old.test
+	a.alpha,a.alpha@other.test
+EOF
+
 if runBuilder ; then checkOk "builder runs" ; else checkFail "builder runs" ; cat "$fixRoot/builder.log" ; fi
-for csvName in users.csv users.sshkeys.csv teams.members.csv ; do
+for csvName in users.csv users.sshkeys.csv users.aliases.csv teams.members.csv ; do
 	if cmp -s "$fixRoot/expected/$csvName" "$outDir/$csvName" ; then
 		checkOk "$csvName matches byte for byte"
 	else
@@ -232,6 +240,7 @@ for checkRow in \
 	"two users under one login|sed -i.bak 's/login:bravo/login:a.alpha/' \"\$fixRoot/source/fx/accounts/user.fx-bravo/project.inf\"|two accounts" \
 	"two keys of one title in one file|fixKey fx/accounts/user.fx-bravo/keys/bravo/key.pub 'ssh-rsa AAAAbravo same' 'ssh-rsa AAAAother same'|two keys titled" \
 	"a required account nobody provides|rm \"\$fixRoot/source/fx/accounts/user.fx-bravo/project.inf\"|no project provides" \
+	"an alias that is another user's address|sed -i.bak 's/email-alias:anna@old.test/email-alias:b.bravo@fx.test/' \"\$fixRoot/source/fx/accounts/user.fx-alpha/project.inf\"|declared twice" \
 ; do
 	checkName="${checkRow%%|*}"
 	checkRest="${checkRow#*|}"
@@ -283,5 +292,15 @@ checkSeed "with a hand-written list the host accounts are merged as before" \
 checkSeed "with a generated list the host accounts are left out" \
 	"$( runSeed )" "users: seed.one keys: seed.one login_name:null"
 
+
+printf '%s\n' 'username,email' 'seed.one,held@fx.test' 'seed.one,further@fx.test' > "$rigRoot/data/users.aliases.csv"
+cat > "$rigRoot/bin/curl" <<-'EOF_CURL'
+	#!/bin/sh
+	printf '%s\n' "$*" >> "$rigCalls"
+	case "$*" in *'-X PATCH'*) printf 200 ;; *'-X PUT'*) printf 204 ;; *'-X POST'*) printf 201 ;; *'admin/users?limit=1'*) printf 200 ;; *'/user/emails'*) printf '[{"email":"held@fx.test"}]' ;; esac
+EOF_CURL
+runSeed > /dev/null
+checkSeed "an alias is added as its user, and a held one is left" \
+	"$( sed -n 's/.*-X POST [^ ]*\/user\/emails .*-H Sudo: \([^ ]*\) .*"emails":\["\([^"]*\)".*/\1 \2/p' "$rigRoot/calls" )" "seed.one further@fx.test"
 [ "$failCount" -eq 0 ] || { echo "$failCount check(s) failed" ; exit 1 ; }
 echo "all checks passed"

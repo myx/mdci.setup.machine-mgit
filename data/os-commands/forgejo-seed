@@ -62,8 +62,9 @@ api_call() {
 	url="$2"
 	ok="$3"
 	data="${4-}"
+	sudoUser="${5-}"
 	if [ -n "$data" ] ; then
-		code="$( curl -sS -o /dev/null -w '%{http_code}' -X "$method" "$url" -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' -d "$data" )" || code=000
+		code="$( curl -sS -o /dev/null -w '%{http_code}' -X "$method" "$url" -H "Authorization: token $TOKEN" ${sudoUser:+-H "Sudo: $sudoUser"} -H 'Content-Type: application/json' -d "$data" )" || code=000
 	else
 		code="$( curl -sS -o /dev/null -w '%{http_code}' -X "$method" "$url" -H "Authorization: token $TOKEN" )" || code=000
 	fi
@@ -177,6 +178,19 @@ if [ -s "$SEED_DATA/users.sshkeys.csv" ] || [ -s "$SEED_ACCOUNTS/users.sshkeys.c
 			case "$key" in (*" "*" "*) keyTitle="${key#* * }" ;; (*) keyTitle="$HOSTNAME" ;; esac
 			# 404: the forge holds no such user, which the user rows above have said already
 			api_call POST "$API/admin/users/$username/keys" "200 201 404 422" "$(printf '{"title":"%s","key":"%s"}' "$keyTitle" "$key")"
+		done
+	}
+fi
+
+# further addresses of a user, added as that user; one the user already holds is left as it is
+if [ -s "$SEED_DATA/users.aliases.csv" ] ; then
+	sed 1d "$SEED_DATA/users.aliases.csv" | {
+		while IFS=, read -r username address ; do
+			[ -n "$username" ] || continue
+			heldMails="$( curl -sS "$API/user/emails" -H "Authorization: token $TOKEN" -H "Sudo: $username" )" || heldMails=
+			! printf '%s' "$heldMails" | grep -qiF "\"email\":\"$address\"" || continue
+			# 404: the forge holds no such user, which the user rows above have said already
+			api_call POST "$API/user/emails" "201 404" "$(printf '{"emails":["%s"]}' "$address")" "$username"
 		done
 	}
 fi
