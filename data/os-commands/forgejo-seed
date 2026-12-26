@@ -11,6 +11,7 @@ fi
 SEED_DATA="${DATA_PATH:-/usr/local/etc/forgejo/data}"
 # the lists forgejo-accounts writes on every deploy, from the accounts the deploy installed
 SEED_ACCOUNTS=/usr/local/etc/forgejo/accounts
+# a generated list is the whole set of users: the host accounts are then left out, so nobody gets two
 [ ! -e "$SEED_DATA/users.csv.generated" ] || SEED_ACCOUNTS=/var/empty
 API="${FORGEJO_API:-http://127.0.0.1:3000/api/v1}"
 ADMIN="${FORGEJO_ADMIN_USER:-dev-bot}"
