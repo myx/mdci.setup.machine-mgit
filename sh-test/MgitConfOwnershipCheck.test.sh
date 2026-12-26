@@ -72,5 +72,23 @@ check "a first start is waited for before the source is read" '[ "$( grep -n "se
 check "the seed takes its token from the command that has --raw" '! grep "admin user create" "${fragmentFile%/host/*}/data/os-commands/forgejo-seed" | grep -q -- "--raw" && grep -q "admin user generate-access-token .*--raw" "${fragmentFile%/host/*}/data/os-commands/forgejo-seed"'
 check "the fragment parses under sh" 'sh -n "$fragmentFile"'
 
+machineRoot="${fragmentFile%/host/*}"
+keepScript="$machineRoot/host/install/common-mgit.keep-secrets.txt"
+checkRoot="$( mktemp -d "$machineRoot/sh-test/MgitConfOwnershipCheck.XXXXXX" )"
+trap 'rm -rf -- "$checkRoot"' EXIT
+printf '%s\n' '[server]' 'LFS_JWT_SECRET   = live-lfs_1' '[security]' 'INTERNAL_TOKEN = live.token.2' 'SECRET_KEY = live-key' '[oauth2]' 'JWT_SECRET = TBD' > "$checkRoot/live.ini"
+printf '%s\n' '[server]' 'LFS_JWT_SECRET = TBD' '[security]' 'INTERNAL_TOKEN = TBD' 'SECRET_KEY = shipped-key' '[oauth2]' 'JWT_SECRET = TBD' > "$checkRoot/app.ini"
+[ ! -f "$keepScript" ] || sed "s|/usr/local/etc/forgejo/conf/app.ini|$checkRoot/live.ini|g" "$keepScript" > "$checkRoot/keep"
+[ ! -f "$checkRoot/keep" ] || ( cd "$checkRoot" && sh -e ./keep > keep.out 2>&1 ) || :
+check "the staged conf takes the live secrets in place of placeholders, and nothing else" '[ "$( tr "\n" "|" < "$checkRoot/app.ini" )" = "[server]|LFS_JWT_SECRET = live-lfs_1|[security]|INTERNAL_TOKEN = live.token.2|SECRET_KEY = shipped-key|[oauth2]|JWT_SECRET = TBD|" ]'
+check "no secret is printed" '[ -f "$checkRoot/keep.out" ] && ! grep -q live "$checkRoot/keep.out"'
+check "no backup of the conf is left to be synced" '[ -f "$checkRoot/keep" ] && [ ! -f "$checkRoot/app.ini.keep" ]'
+printf '%s\n' 'JWT_SECRET = TBD' > "$checkRoot/app.ini" ; rm -f "$checkRoot/live.ini"
+[ ! -f "$checkRoot/keep" ] || ( cd "$checkRoot" && sh -e ./keep > keep.out 2>&1 ) || echo "exit $?" >> "$checkRoot/keep.out"
+check "a first install, with no live conf, is left as shipped" '[ -f "$checkRoot/keep" ] && [ "$( cat "$checkRoot/app.ini" )" = "JWT_SECRET = TBD" ] && ! grep -q "^exit" "$checkRoot/keep.out"'
+printf '%s\n' 'JWT_SECRET = live-jwt' > "$checkRoot/live.ini" ; rm -f "$checkRoot/app.ini" ; mkdir "$checkRoot/app.ini"
+check "a staged conf that cannot be rewritten ends non-zero" '[ -f "$checkRoot/keep" ] && ! ( cd "$checkRoot" && sh ./keep > /dev/null 2>&1 )'
+check "the role runs it on the staged conf, before the sync" 'grep -q -F "image-install:deploy-patch-script-prefix:.:host/install/common-mgit.keep-secrets.txt:forgejo-conf" "$machineRoot/project.inf"'
+
 echo "$failCount failed"
 [ "$failCount" = 0 ]
