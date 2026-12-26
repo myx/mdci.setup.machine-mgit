@@ -37,7 +37,7 @@ done
 
 checkRoot="$( mktemp -d "$machineRoot/sh-test/MgitRepoCreateCheck.XXXXXX" )"
 trap 'rm -rf -- "$checkRoot"' EXIT
-printf '%s\n' '#!/bin/sh' '[ "$2" != rig-broken ] || exit 1' 'echo "export MGIT_ORG=rig-old"' "printf 'export MGIT_ORG_LIST=%s\\n' \"\$'rig-one\\\\nrig-two'\"" > "$checkRoot/DeployProjectSsh.fn.sh"
+printf '%s\n' '#!/bin/sh' '[ "$2" != rig-broken ] || exit 1' '[ "$2" != rig-empty ] || exit 0' 'echo "export MGIT_ORG=rig-old"' "printf 'export MGIT_ORG_LIST=%s\\n' \"\$'rig-one\\\\nrig-two'\"" > "$checkRoot/DeployProjectSsh.fn.sh"
 printf '%s\n' '#!/bin/sh' 'cat > /dev/null' 'echo sent' > "$checkRoot/ShellTo.fn.sh"
 chmod 755 "$checkRoot/DeployProjectSsh.fn.sh" "$checkRoot/ShellTo.fn.sh"
 repoRun() {
@@ -51,6 +51,7 @@ for checkRow in \
 	"an org outside the list stops the whole call|1 none|rig-prj rig-one/a rig-other/b" \
 	"an org from the caller’s own environment is not in the list|1 none|rig-prj rig-env/a" \
 	"a project that cannot be read sends nothing|1 none|rig-broken rig-one/a" \
+	"a repository with no org is not sent where no org is named|1 none|rig-empty /a" \
 ; do
 	IFS='|' read -r checkName checkWant checkArgs <<< "$checkRow"
 	checkGot="$( repoRun $checkArgs )"

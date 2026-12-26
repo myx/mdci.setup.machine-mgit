@@ -91,6 +91,12 @@ check "a staged conf that cannot be rewritten ends non-zero" '[ -f "$checkRoot/k
 rmdir "$checkRoot/app.ini" ; printf '%s\n' 'JWT_SECRET = a|b&c\d' > "$checkRoot/live.ini" ; printf '%s\n' 'JWT_SECRET = TBD' > "$checkRoot/app.ini"
 [ ! -f "$checkRoot/keep" ] || ( cd "$checkRoot" && sh ./keep > /dev/null 2>&1 ) || :
 check "a live value holding sed characters is carried as it is" '[ "$( cat "$checkRoot/app.ini" )" = "JWT_SECRET = a|b&c\\d" ]'
+printf '%s\n' 'JWT_SECRET = live-jwt' > "$checkRoot/live.ini" ; printf '%s \n' 'JWT_SECRET = TBD' > "$checkRoot/app.ini"
+[ ! -f "$checkRoot/keep" ] || ( cd "$checkRoot" && sh ./keep > /dev/null 2>&1 ) || :
+check "a placeholder line with trailing space takes the live value too" '[ "$( cat "$checkRoot/app.ini" )" = "JWT_SECRET = live-jwt" ]'
+mkdir "$checkRoot/bin" ; printf '%s\n' '#!/bin/sh' 'case "$1" in (-i.keep) : > app.ini.keep ; exit 1 ;; esac' 'PATH=/usr/bin:/bin exec sed "$@"' > "$checkRoot/bin/sed" ; chmod 755 "$checkRoot/bin/sed"
+[ ! -f "$checkRoot/keep" ] || ( cd "$checkRoot" && PATH="$checkRoot/bin:$PATH" sh ./keep > /dev/null 2>&1 ) || :
+check "a failed rewrite leaves no backup to be synced either" '[ -f "$checkRoot/keep" ] && [ ! -f "$checkRoot/app.ini.keep" ]'
 check "the role runs it on the staged conf, before the sync" 'grep -q -F "image-install:deploy-patch-script-prefix:.:host/install/common-mgit.keep-secrets.txt:forgejo-conf" "$machineRoot/project.inf"'
 
 echo "$failCount failed"

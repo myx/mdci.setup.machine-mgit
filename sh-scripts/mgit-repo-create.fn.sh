@@ -16,9 +16,9 @@ MgitRepoCreate(){
 	orgList="$( unset MGIT_ORG MGIT_ORG_LIST ; eval "$projectVars" ; echo ${MGIT_ORG_LIST-} ${MGIT_ORG-} )"
 	for repoSpec in "$@" ; do
 		case " $orgList " in
-			(*" ${repoSpec%%/*} "*) ;;
-			(*) echo "$MDSC_CMD: ⛔ ERROR: ${repoSpec%%/*} is no org of $forgeProject, which names: ${orgList:-none}" >&2 ; return 1 ;;
+			(*" ${repoSpec%%/*} "*) [ -z "${repoSpec%%/*}" ] || continue ;;
 		esac
+		echo "$MDSC_CMD: ⛔ ERROR: ${repoSpec%%/*} is no org of $forgeProject, which names: ${orgList:-none}" >&2 ; return 1
 	done
 
 	{
