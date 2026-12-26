@@ -56,6 +56,8 @@ Every account the deploy installs on the host is a forge user. The restart fragm
 
 The restart fragment then runs `/usr/local/sbin/forgejo-seed`. It reads those account lists, and the instance's own `users.csv`, `teams.members.csv` and `users.sshkeys.csv` from the deployed data directory. It creates or updates users, and applies `is_admin` and the Google login id. It keeps two default groups in the organization: `maintainers` administer every repository, and `contributors` read and take part through pull requests. A group a list names beside those two is made with write access to every repository. It then adds the members of both lists and installs SSH keys.
 
+Where the instance's data directory holds `users.csv.generated`, that generated list is the whole set of forge users, and the host account lists are left out. It is built from account projects for an instance that declares `image-prepare:forge-seed-csvs`, as `MAGIC.md` describes.
+
 `MGIT_ORG` names the organization for team seeding. A host that seeds teams sets it; `mgit001` sets `dev`.
 
 ## Commands

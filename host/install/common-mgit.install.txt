@@ -16,6 +16,7 @@ myx.common tune/networkProtect
 # add NDCI user (usually mdci)
 myx.common lib/installUser "$MDCI_USER" "Charlie Root NDCI"
 myx.common lib/installAuthorizedKey "$MDCI_USER" "$MDCI_PKEY"
+myx.common lib/installUser "mdci-bot" "MDCI service account"
 
 # install Forgejo from FreeBSD pkg (www/forgejo-lts -> forgejo15).
 # pkg repo is switched to 'latest' by setup.machine-freebsd (FREEBSD_PKG_LATEST=YES).

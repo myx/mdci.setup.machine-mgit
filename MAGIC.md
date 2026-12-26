@@ -44,3 +44,27 @@ The heading is the stale wording: the pair comes from the deploy client, not the
 
 - `mgit-repo-create.fn.sh <forge project> <org>/<name>...` and `mgit-repo-key.fn.sh <forge project> <title> <public key file> <org>/<name>...` run from any workspace that holds this package and the forge's instance project. Each sends its half under `data/os-commands/` over that project's ssh target, as `root`.
 - `forgejo-seed` titles each account SSH key with the key's own comment. Forgejo refuses a second key under a used title, and the seed accepts that refusal as done.
+
+## Generated forge seed CSVs
+
+
+`builders/image-prepare/3880-forge-seed-csvs.sh` writes `users.csv`, `users.sshkeys.csv`, `teams.members.csv` and the mark `users.csv.generated` for each forge project that declares `image-prepare:forge-seed-csvs`. They go to the project's export folder, and the project takes them with `image-prepare:sync-export-files:<project path>:forgejo-data` in `Provides`. The export folder is copied after the source files, so a generated file overwrites a hand-written one under `data/forgejo-data/`.
+
+With the mark in the seed data folder, `forgejo-seed` leaves out the lists `forgejo-accounts` writes from the host accounts.
+
+The forge users are the account projects behind the forge project's `accounts/` requirements and behind its `image-prepare:forge-seed-csvs:users:accounts/<name>` declarations, groups followed. A declared user gets no host account. A project with an `mdci-account:username` line is one user. The lines stand in `Declares`. Where a project has none, its `install-user-` lines in `Provides` are read. A project that has both forms with different values is refused.
+
+| `Declares` line of the user project | CSV column | rule |
+| --- | --- | --- |
+| `mdci-account:forge-login:<login>` | `username` in all three files | optional |
+| `mdci-account:email:<address>` | `users.csv` `email`; its name before `@` is `username` where no forge login stands | exactly one |
+| `mdci-account:fullname:<name>` | `users.csv` `fullname` | exactly one, `+` is a space |
+| `mdci-account:google-oauth2-id:<id>` | `users.csv` `google_oauth2_id` | at most one, `null` when absent |
+| `mdci-account:ssh-key:<path>` | `users.sshkeys.csv` `key` | any number, one row a key line of the file |
+
+- A key with no comment takes the login as its comment. Where two keys of one user share the first word of the comment, each gets `:<key file name>` after that word.
+- `is_admin` is `true` for an account required with the `:admins` tag anywhere in the forge's own account requirements and declarations.
+- A sixth column `readers` is written for an account required with the `:readers` tag, and left out otherwise.
+- `image-prepare:forge-seed-csvs:team:<team>:accounts/<name>` in `Declares` puts the users behind `accounts/<name>` in `<team>`. Lines naming one team add up. A team holds only forge users.
+- Rows are sorted by login, then keys in line order, and teams by name.
+- A missing key file, a line that is no public key, a missing name or mail line, a comma, quote or backslash in a value, two accounts under one login, two keys of one user under one title, or an unprovided `accounts/` value stops the build, with no CSV of that forge written.
