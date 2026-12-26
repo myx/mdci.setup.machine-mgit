@@ -66,6 +66,8 @@ On the host, in `/usr/local/sbin`:
 |---|---|
 | `forgejo-accounts` | writes the forge user, key and group lists from the accounts the deploy installed, for `forgejo-seed` |
 | `forgejo-ini-set` | sets one key of one section of the forge config, and leaves a file that already holds the value unwritten |
+| `mgit-repo-create` | creates private repositories, `<org>/<name>`, and leaves an existing one as it is |
+| `mgit-repo-key` | registers a public key as a read-write deploy key on repositories, `<org>/*` for a whole organization; a key held read-only is replaced, a key held read-write is left as it is |
 | `forgejo-rst` | lists, audits, syncs, creates, rotates and deletes RST tokens against the CSV registry, from `rst.env` |
 | `forgejo-rst-setup` | checks a deployed host works: it generates an admin token, deletes it, and changes the bot account's password, from `rst.env` |
 | `forgejo-rst.sh` | the implementation the two commands above call |

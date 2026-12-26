@@ -3,6 +3,8 @@
 # mgit-repo-key <org>/<name>...
 # Registers the public key in keyLine, set with keyTitle before this script by the instance command, as a read-write deploy key
 # titled keyTitle. <org>/* takes every repository of the organisation. A repository that has the title is left as it is.
+# A repository that holds the key itself read-write is left as it is, under any title. Where it holds the key
+# read-only, that entry is removed and the key registered anew: the forge has no call that changes one.
 # The admin token is the standing one in api-token.
 
 set -e
@@ -19,6 +21,10 @@ apiUrl="${FORGEJO_API:-http://127.0.0.1:$( awk -F' *= *' '$1 == "HTTP_PORT" { pr
 tokenValue="$( cat "$tokenFile" )"
 [ -n "$tokenValue" ] || { echo "mgit-repo-key: ERROR: no API token in $tokenFile, run mgit-repo-create first" >&2 ; exit 1 ; }
 
+# the key text alone, without its type and its comment: the forge lists a key under the comment it was given
+keyBody="${keyLine#* }"
+keyBody="${keyBody%% *}"
+
 for repoSpec in "$@" ; do
 	orgName="${repoSpec%%/*}"
 	repoName="${repoSpec#*/}"
@@ -31,14 +37,27 @@ for repoSpec in "$@" ; do
 	fi
 	for repoName in $repoNames ; do
 		keyList="$( printf 'Authorization: token %s\n' "$tokenValue" | curl -sS -H @- "$apiUrl/repos/$orgName/$repoName/keys" )"
-		case "$keyList" in
-			(*'"title":"'"$keyTitle"'"'*) echo "mgit-repo-key: exists $orgName/$repoName" ; continue ;;
+		keyHeld="$( printf '%s' "$keyList" | jq -r --arg body "$keyBody" '.[] | select((.key | split(" ")[1]) == $body) | "\(.id) \(.read_only)"' | head -1 )"
+		keyWord=added
+		case "$keyHeld" in
+			(*' false') echo "mgit-repo-key: exists $orgName/$repoName" ; continue ;;
+			(*' true')
+				httpCode="$( printf 'Authorization: token %s\n' "$tokenValue" \
+					| curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H @- "$apiUrl/repos/$orgName/$repoName/keys/${keyHeld% *}" )"
+				[ "$httpCode" = 204 ] || { echo "mgit-repo-key: ERROR: $orgName/$repoName answered HTTP $httpCode to the removal of the read-only key" >&2 ; exit 1 ; }
+				keyWord=replaced
+			;;
+			(*)
+				case "$keyList" in
+					(*'"title":"'"$keyTitle"'"'*) echo "mgit-repo-key: exists $orgName/$repoName" ; continue ;;
+				esac
+			;;
 		esac
 		httpCode="$( printf 'Authorization: token %s\n' "$tokenValue" \
 			| curl -sS -o /dev/null -w '%{http_code}' -X POST -H @- -H 'Content-Type: application/json' \
 				-d '{"title":"'"$keyTitle"'","key":"'"$keyLine"'","read_only":false}' "$apiUrl/repos/$orgName/$repoName/keys" )"
 		case "$httpCode" in
-			(201) echo "mgit-repo-key: added $orgName/$repoName" ;;
+			(201) echo "mgit-repo-key: $keyWord $orgName/$repoName" ;;
 			(*) echo "mgit-repo-key: ERROR: $orgName/$repoName answered HTTP $httpCode" >&2 ; exit 1 ;;
 		esac
 	done
