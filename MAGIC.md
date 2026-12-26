@@ -32,7 +32,7 @@ The heading is the stale wording: the pair comes from the deploy client, not the
 - `data/os-commands/forgejo-seed` runs from `common-mgit.restart.txt` after Forgejo starts.
 - It reads `users.csv`, `teams.members.csv`, `users.sshkeys.csv` and `users.aliases.csv` from `DATA_PATH` (from `rst.env`, normally `/usr/local/etc/forgejo/data`).
 - It applies `is_admin`, the Google login id and the Google auth-source id; resolves a team by its API id; sets `includes_all_repositories`; adds team members; adds SSH keys.
-- `MGIT_ORG` names the organization. The mgit001 instance supplies `dev`.
+- `MGIT_ORG_LIST` names the organizations, filled with `ensure`; `MGIT_ORG` is read as a list of one. With neither set the seed makes no organization.
 - The package installs `jq` for the team-id lookup.
 
 ## Where a tenant name does not appear

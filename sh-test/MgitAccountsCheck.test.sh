@@ -89,5 +89,28 @@ checkAssert "the seed stops before the lists, naming the fault, where the accoun
 checkAssert "the seed runs where the account lists alone hold users" \
 	"$( grep -c -F '[ -s "$SEED_DATA/users.csv" ] || [ -s "$SEED_ACCOUNTS/users.csv" ] || exit 0' "$seedCommand" || : )" "1"
 
+mkdir -p "$checkRoot/seed-bin" "$checkRoot/seed-data"
+printf '%s\n' 'username,fullname,email,is_admin,google_oauth2_id' > "$checkRoot/seed-data/users.csv"
+: > "$checkRoot/seed-data/users.csv.generated"
+printf '%s\n' rig-token > "$checkRoot/seed-token"
+sed "s|^TOKEN_FILE=.*|TOKEN_FILE=$checkRoot/seed-token|" "$seedCommand" > "$checkRoot/seed-copy"
+printf '%s\n' '#!/bin/sh' 'for rigWord in "$@" ; do' '	case "$rigWord" in' \
+	'		-w) rigCode=yes ;;' \
+	'		*/orgs) printf "%s\n" "$@" | grep -o "\"username\":\"[^\"]*\"" | cut -d\" -f4 >> "$RIG_LOG" ;;' \
+	'		*/teams\?*) rigList=yes ;;' '	esac' 'done' \
+	'[ -z "${rigList-}" ] || echo "[{\"name\":\"maintainers\",\"id\":1},{\"name\":\"contributors\",\"id\":2}]"' \
+	'[ -z "${rigCode-}" ] || echo 200' > "$checkRoot/seed-bin/curl"
+printf '%s\n' '#!/bin/sh' > "$checkRoot/seed-bin/su"
+chmod 755 "$checkRoot/seed-bin/curl" "$checkRoot/seed-bin/su"
+seedOrgs() {
+	: > "$checkRoot/seed-log"
+	env -u MGIT_ORG -u MGIT_ORG_LIST "$@" PATH="$checkRoot/seed-bin:$PATH" DATA_PATH="$checkRoot/seed-data" RIG_LOG="$checkRoot/seed-log" \
+		sh "$checkRoot/seed-copy" > "$checkRoot/seed-out" 2>&1 || echo "exit $?"
+	tr '\n' ' ' < "$checkRoot/seed-log"
+}
+checkAssert "the seed makes each org of MGIT_ORG_LIST" "$( seedOrgs MGIT_ORG_LIST="$( printf '%s\n' rig-one rig-two )" )" "rig-one rig-two "
+checkAssert "the seed takes MGIT_ORG alone as a list of one" "$( seedOrgs MGIT_ORG=rig-old )" "rig-old "
+checkAssert "the seed makes no org where the instance names none" "$( seedOrgs )" ""
+
 [ "$failCount" -eq 0 ] || { echo "$failCount check(s) failed" ; exit 1 ; }
 echo "all checks passed"
