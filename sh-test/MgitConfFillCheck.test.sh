@@ -34,11 +34,11 @@ runFill() {
 }
 
 stageShipped
-check "a forge with its own names and ports is filled" 'runFill MGIT_ORG=mdv MGIT_DOMAIN=mgit.example.test MGIT_SSH_DOMAIN=host.example.test MGIT_HTTP_PORT=22080 MGIT_SSH_LISTEN_PORT=23222 MGIT_SSH_PORT=32222 MGIT_ADMIN_USER=dev-bot'
-for wantLine in "APP_NAME = Mgit mdv" "DOMAIN = mgit.example.test" "SSH_DOMAIN = host.example.test" "ROOT_URL = https://mgit.example.test/" "HTTP_PORT = 22080" "SSH_LISTEN_PORT = 23222" "SSH_PORT = 32222" ; do
+check "a forge with its own names and ports is filled" 'runFill MGIT_ORG=mdv MGIT_DOMAIN=mgit.example.test MGIT_SSH_DOMAIN=host.example.test MGIT_HTTP_PORT=22080 MGIT_SSH_LISTEN_PORT=23222 MGIT_SSH_PORT=32222'
+for wantLine in "APP_NAME = Mgit mdv" "DOMAIN = mgit.example.test" "SSH_DOMAIN = host.example.test" "ROOT_URL = https://mgit.example.test/" "HTTP_PORT = 22080" "SSH_LISTEN_PORT = 23222" "SSH_PORT = 32222" "ALLOWED_HOST_LIST = loopback, private, mgit.example.test" ; do
 	check "app.ini holds: $wantLine" 'grep -q -x -F "$wantLine" "$checkRoot/staged/app.ini"'
 done
-for wantLine in "FORGEJO_URL=mgit.example.test" "FORGEJO_ADMIN_USER=dev-bot" "FORGEJO_USER=dev-bot" "FORGEJO_API=http://127.0.0.1:22080/api/v1" ; do
+for wantLine in "FORGEJO_URL=mgit.example.test" "FORGEJO_ADMIN_USER=mdci-bot" "FORGEJO_USER=mdci-bot" "FORGEJO_API=http://127.0.0.1:22080/api/v1" ; do
 	check "rst.env holds: $wantLine" 'grep -q -x -F "$wantLine" "$checkRoot/staged/rst.env"'
 done
 check "no placeholder and no backup is left to be synced" '! grep -q "@MGIT_" "$checkRoot/staged"/* && [ "$( ls -A "$checkRoot/staged" | wc -l )" -eq 2 ]'
@@ -48,7 +48,6 @@ check "the optional variables have defaults" 'runFill MGIT_ORG=mel MGIT_DOMAIN=m
 for wantLine in "APP_NAME = Mgit mel" "SSH_DOMAIN = mgit.example.test" "SSH_PORT = 25222" ; do
 	check "by default app.ini holds: $wantLine" 'grep -q -x -F "$wantLine" "$checkRoot/staged/app.ini"'
 done
-check "by default the acting user is mdci-bot" 'grep -q -x -F "FORGEJO_USER=mdci-bot" "$checkRoot/staged/rst.env"'
 
 stageShipped
 printf '%s\n' 'live-ini' > "$checkRoot/live/app.ini" ; printf '%s\n' 'live-env' > "$checkRoot/live/rst.env"

@@ -73,6 +73,13 @@ for checkShell in sh dash ; do
 	checkAssert "[$checkShell] both settings, no source: one is added with the given key" \
 		"$checkRc $( checkCount "$checkShell-none-set.log" "add-oauth .*--key 'rig-client-id'" ) $( checkCount "$checkShell-none-set.log" 'update-oauth' )" "0 1 0"
 	checkAssert "[$checkShell] both settings: no warning" "$( checkCount "$checkShell-none-set.err" 'WARNING' )" "0"
+
+	# a running forge holds the source it started with, so the last restart follows the change
+	for checkName in held-set none-set ; do
+		checkAssert "[$checkShell] $checkName: the forge is restarted after the source is changed" \
+			"$( grep -E -e '-oauth |^service forgejo restart' "$checkRoot/$checkShell-$checkName.log" | tail -n 1 | cut -d' ' -f1-3 )" "service forgejo restart"
+	done
+	checkAssert "[$checkShell] no settings: the forge is restarted once" "$( checkCount "$checkShell-held-unset.log" '^service forgejo restart' )" "1"
 done
 
 [ "$failCount" -eq 0 ] || { echo "$failCount check(s) failed" ; exit 1 ; }

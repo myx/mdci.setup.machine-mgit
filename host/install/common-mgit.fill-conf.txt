@@ -16,7 +16,6 @@ if grep -q '@MGIT_' app.ini rst.env ; then
 		-e "s|@MGIT_HTTP_PORT@|$MGIT_HTTP_PORT|" \
 		-e "s|@MGIT_SSH_LISTEN_PORT@|$MGIT_SSH_LISTEN_PORT|" \
 		-e "s|@MGIT_SSH_PORT@|${MGIT_SSH_PORT:-$MGIT_SSH_LISTEN_PORT}|" \
-		-e "s|@MGIT_ADMIN_USER@|${MGIT_ADMIN_USER:-mdci-bot}|" \
 		app.ini rst.env || { rm -f app.ini.fill rst.env.fill ; exit 1 ; }
 	rm -f app.ini.fill rst.env.fill
 fi

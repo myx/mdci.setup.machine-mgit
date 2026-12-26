@@ -14,7 +14,7 @@ SEED_ACCOUNTS=/usr/local/etc/forgejo/accounts
 # a generated list is the whole set of users: the host accounts are then left out, so nobody gets two
 [ ! -e "$SEED_DATA/users.csv.generated" ] || SEED_ACCOUNTS=/var/empty
 API="${FORGEJO_API:-http://127.0.0.1:3000/api/v1}"
-ADMIN="${FORGEJO_ADMIN_USER:-dev-bot}"
+ADMIN="${FORGEJO_ADMIN_USER:-mdci-bot}"
 HOSTNAME="$( hostname )"
 # outside conf/: the deploy syncs that folder and removes what it does not carry
 TOKEN_FILE=/usr/local/etc/forgejo/api-token

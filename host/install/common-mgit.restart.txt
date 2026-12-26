@@ -46,3 +46,8 @@ fi
 # every account the deploy installed is a forge user: its lists are written fresh, then seeded
 /usr/local/sbin/forgejo-accounts /usr/local/etc/forgejo/accounts
 /usr/local/sbin/forgejo-seed
+
+# the running server holds the sign-in source it started with: a changed one is taken by a restart
+if [ "${MGIT_OAUTH_CLIENT_ID}" != "TBD" ] && [ "${MGIT_OAUTH_CLIENT_SECRET}" != "TBD" ] ; then
+	(service forgejo restart 2>&1 < /dev/null; echo "FORGEJO_RESTART_DONE") | sed '/FORGEJO_RESTART_DONE/q'
+fi

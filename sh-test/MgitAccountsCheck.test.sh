@@ -89,6 +89,9 @@ checkAssert "the seed stops before the lists, naming the fault, where the accoun
 checkAssert "the seed runs where the account lists alone hold users" \
 	"$( grep -c -F '[ -s "$SEED_DATA/users.csv" ] || [ -s "$SEED_ACCOUNTS/users.csv" ] || exit 0' "$seedCommand" || : )" "1"
 
+checkAssert "with no rst.env the seed acts as the account every forge holds" \
+	"$( grep -c -F 'ADMIN="${FORGEJO_ADMIN_USER:-mdci-bot}"' "$seedCommand" || : )" "1"
+
 mkdir -p "$checkRoot/seed-bin" "$checkRoot/seed-data"
 printf '%s\n' 'username,fullname,email,is_admin,google_oauth2_id' > "$checkRoot/seed-data/users.csv"
 : > "$checkRoot/seed-data/users.csv.generated"

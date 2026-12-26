@@ -22,7 +22,7 @@ Maintainer notes: `MAGIC.md`. Operator reference for the RST tooling and the OAu
 
 ## What the host supplies
 
-- The `MGIT_` variables that fill the common `app.ini` and `rst.env`: `MGIT_ORG`, `MGIT_DOMAIN`, `MGIT_HTTP_PORT` and `MGIT_SSH_LISTEN_PORT` are needed. `MGIT_APP_NAME` (`Mgit <org>`), `MGIT_SSH_DOMAIN` (the domain), `MGIT_SSH_PORT` (the listen port) and `MGIT_ADMIN_USER` (`mdci-bot`) have defaults.
+- The `MGIT_` variables that fill the common `app.ini` and `rst.env`: `MGIT_ORG`, `MGIT_DOMAIN`, `MGIT_HTTP_PORT` and `MGIT_SSH_LISTEN_PORT` are needed. `MGIT_APP_NAME` (`Mgit <org>`), `MGIT_SSH_DOMAIN` (the domain) and `MGIT_SSH_PORT` (the listen port) have defaults.
 - `data/forgejo-conf/` — only where the role's `app.ini` or `rst.env` does not fit: a file of the same name replaces it whole. Both are deployed to `/usr/local/etc/forgejo/conf`.
 - `data/forgejo-data/` — the RST token registry CSVs, deployed to `/usr/local/etc/forgejo/data`.
 
@@ -47,7 +47,7 @@ Users sign in with Google. The restart fragment creates the Forgejo authenticati
 | `MGIT_OAUTH_CLIENT_ID` | the instance project, as a `define:` line; the value `TBD` counts as missing |
 | `MGIT_OAUTH_CLIENT_SECRET` | the instance project, as a `define:` line; the value `TBD` counts as missing |
 
-In Google Cloud, create an OAuth client of type Web application with the authorised redirect URI `https://<host>/user/oauth2/Google/callback`. The restart fragment sets two keys of `[oauth2_client]` in the live `app.ini` on every deploy: `ACCOUNT_LINKING = auto` and `ENABLE_AUTO_REGISTRATION = false`. So a Google sign-in is linked, with no further step, to the forge user that holds its mail address, and an address no forge user holds gets no account. A user signs in with the address the forge holds for it.
+In Google Cloud, create an OAuth client of type Web application with the authorised redirect URI `https://<host>/user/oauth2/Google/callback`. The restart fragment sets two keys of `[oauth2_client]` in the live `app.ini` on every deploy: `ACCOUNT_LINKING = auto` and `ENABLE_AUTO_REGISTRATION = false`. With both client settings given it restarts Forgejo once more at its end, so the running forge takes the changed source. So a Google sign-in is linked, with no further step, to the forge user that holds its mail address, and an address no forge user holds gets no account. A user signs in with the address the forge holds for it.
 
 Forgejo's INTERNAL_TOKEN is `TBD` in the instance `app.ini`, and the restart fragment replaces it with a generated secret on every deploy, because the sync restores `TBD`. The conf folder is given to `git` so Forgejo can save its other generated secrets.
 
