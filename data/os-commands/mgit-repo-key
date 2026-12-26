@@ -32,7 +32,15 @@ for repoSpec in "$@" ; do
 		|| { echo "mgit-repo-key: ERROR: $repoSpec is not <org>/<name>" >&2 ; exit 1 ; }
 	repoNames="$repoName"
 	if [ "$repoName" = '*' ] ; then
-		repoNames="$( printf 'Authorization: token %s\n' "$tokenValue" | curl -sS -H @- "$apiUrl/orgs/$orgName/repos?limit=200" | jq -r '.[].name' )"
+		# the forge answers one page of 50 whatever limit is asked: every page is read, until one is empty
+		repoNames=
+		repoPage=1
+		while : ; do
+			repoPart="$( printf 'Authorization: token %s\n' "$tokenValue" | curl -sS -H @- "$apiUrl/orgs/$orgName/repos?limit=50&page=$repoPage" | jq -r '.[].name' )"
+			[ -n "$repoPart" ] || break
+			repoNames="$repoNames $repoPart"
+			repoPage=$(( repoPage + 1 ))
+		done
 		[ -n "$repoNames" ] || { echo "mgit-repo-key: ERROR: no repositories listed for $orgName" >&2 ; exit 1 ; }
 	fi
 	for repoName in $repoNames ; do

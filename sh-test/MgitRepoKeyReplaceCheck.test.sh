@@ -14,7 +14,8 @@ failCount=0
 
 # The stand-ins: the token file is read with cat, and every forge call goes through curl.
 # curl records its words. A call that asks for the status answers 204 to a delete and 201 to a post,
-# and a plain call answers the key list of the case.
+# a call for the repositories of an organisation answers its first page, its second, and then none,
+# and any other plain call answers the key list of the case.
 mkdir -p "$checkRoot/bin"
 printf '%s\n' '#!/bin/sh' 'echo rig-token' > "$checkRoot/bin/cat"
 cat > "$checkRoot/bin/curl" <<'STUB'
@@ -23,6 +24,9 @@ echo "curl $*" >> "$CHECK_LOG"
 case " $* " in
 	*" -X DELETE "*) printf '204' ;;
 	*" -X POST "*) printf '201' ;;
+	*/orgs/*"page=1 ") /bin/cat "$CHECK_REPOS_ONE" ;;
+	*/orgs/*"page=2 ") /bin/cat "$CHECK_REPOS_TWO" ;;
+	*/orgs/*) printf '[]' ;;
 	*) /bin/cat "$CHECK_KEYS" ;;
 esac
 STUB
@@ -39,13 +43,17 @@ checkAssert() {
 	fi
 }
 
-# $1 the case name, $2 the key list the forge answers
+printf '%s' '[{"name":"one"},{"name":"two"}]' > "$checkRoot/repos-one"
+printf '%s' '[{"name":"three"}]' > "$checkRoot/repos-two"
+
+# $1 the case name, $2 the key list the forge answers, $3 the repository word, rig/one where left out
 checkRun() {
 	checkCase="$1" ; printf '%s' "$2" > "$checkRoot/$1.keys" ; : > "$checkRoot/$1.log"
 	checkRc=0
 	env PATH="$checkRoot/bin:$PATH" CHECK_LOG="$checkRoot/$1.log" CHECK_KEYS="$checkRoot/$1.keys" FORGEJO_API=http://forge.test/api/v1 \
+		CHECK_REPOS_ONE="$checkRoot/repos-one" CHECK_REPOS_TWO="$checkRoot/repos-two" \
 		keyTitle='rig key' keyLine='ssh-ed25519 AAAArig rig@box' \
-		"$checkShell" "$keyCommand" rig/one > "$checkRoot/$1.out" 2> "$checkRoot/$1.err" || checkRc=$?
+		"$checkShell" "$keyCommand" "${3:-rig/one}" > "$checkRoot/$1.out" 2> "$checkRoot/$1.err" || checkRc=$?
 }
 checkCount() { grep -c -e "$2" "$checkRoot/$1" || : ; }
 
@@ -69,6 +77,10 @@ for checkShell in sh dash ; do
 	checkRun "$checkShell-title" '[{"id":9,"title":"rig key","key":"ssh-ed25519 AAAAelse x","read_only":true}]'
 	checkAssert "[$checkShell] the title held by another key: left as it is, as before" \
 		"$checkRc $( checkCount "$checkShell-title.log" ' -X ' ) $( checkCount "$checkShell-title.out" '^mgit-repo-key: exists rig/one$' )" "0 0 1"
+
+	checkRun "$checkShell-pages" '[]' 'rig/*'
+	checkAssert "[$checkShell] a whole organisation: the repositories of every page get the key, not of the first page alone" \
+		"$checkRc $( checkCount "$checkShell-pages.out" '^mgit-repo-key: added rig/one$' ) $( checkCount "$checkShell-pages.out" '^mgit-repo-key: added rig/two$' ) $( checkCount "$checkShell-pages.out" '^mgit-repo-key: added rig/three$' ) $( checkCount "$checkShell-pages.log" ' -X POST ' )" "0 1 1 1 3"
 done
 
 [ "$failCount" -eq 0 ] || { echo "$failCount check(s) failed" ; exit 1 ; }
