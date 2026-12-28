@@ -1,0 +1,37 @@
+#!/bin/sh
+
+# mgit-repo-delete --delete <org>/<name>...
+# Deletes each repository of its organisation, for good. One that is not there is reported and is no failure.
+# It deletes only with --delete as its first word. Any other call prints the syntax and changes nothing.
+# The admin token is the standing one in api-token, which mgit-repo-create makes on its first use.
+
+set -e
+
+umask 037
+
+[ "${1:-}" = --delete ] && [ "$#" -gt 1 ] || { echo "mgit-repo-delete: ERROR: usage: mgit-repo-delete --delete <org>/<name>..." >&2 ; exit 1 ; }
+shift
+
+for repoSpec in "$@" ; do
+	orgName="${repoSpec%%/*}"
+	repoName="${repoSpec#*/}"
+	[ "$orgName" != "$repoSpec" ] && [ -n "$orgName" ] && [ -n "$repoName" ] \
+		|| { echo "mgit-repo-delete: ERROR: $repoSpec is not <org>/<name>, nothing is deleted" >&2 ; exit 1 ; }
+done
+
+iniFile=/usr/local/etc/forgejo/conf/app.ini
+tokenFile=/usr/local/etc/forgejo/api-token
+[ -s "$tokenFile" ] || [ ! -s /usr/local/etc/forgejo/conf/api-token ] || tokenFile=/usr/local/etc/forgejo/conf/api-token
+[ -s "$tokenFile" ] || { echo "mgit-repo-delete: ERROR: no API token in $tokenFile, mgit-repo-create makes it" >&2 ; exit 1 ; }
+tokenValue="$( cat "$tokenFile" )"
+apiUrl="${FORGEJO_API:-http://127.0.0.1:$( awk -F' *= *' '$1 == "HTTP_PORT" { print $2 ; exit ; }' "$iniFile" )/api/v1}"
+
+for repoSpec in "$@" ; do
+	httpCode="$( printf 'Authorization: token %s\n' "$tokenValue" \
+		| curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H @- "$apiUrl/repos/${repoSpec%%/*}/${repoSpec#*/}" )"
+	case "$httpCode" in
+		(204) echo "mgit-repo-delete: deleted $repoSpec" ;;
+		(404) echo "mgit-repo-delete: absent $repoSpec" ;;
+		(*) echo "mgit-repo-delete: ERROR: $repoSpec answered HTTP $httpCode" >&2 ; exit 1 ;;
+	esac
+done
