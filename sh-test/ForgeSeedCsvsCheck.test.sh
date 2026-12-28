@@ -153,7 +153,7 @@ fixBuild(){
 }
 
 # the index rows the way IndexNoCacheDistroOwned.include cuts them
-DistroSystemContext(){
+fixRows(){
 	local indexKey indexStart=2
 	case "$1" in
 		--index-requires) indexKey=REQ ; indexStart=1 ;;
@@ -170,6 +170,20 @@ DistroSystemContext(){
 			for (partNo = indexStart ; partNo <= partCount ; partNo++) print parts[1] " " parts[partNo]
 		}
 	'
+}
+# $1 index, then the command, as the system context runs it: cached, the command takes the index file
+# last; with rigNoCache set, the rows come on stdin and echo answers /dev/stdin
+DistroSystemContext(){
+	local indexName="$1" ; shift
+	echo "$indexName $1" >> "$fixRoot/index-reads"
+	if [ -z "${rigNoCache:-}" ] ; then
+		fixRows "$indexName" > "$fixRoot/index$indexName" && "$@" "$fixRoot/index$indexName"
+	elif [ "$1" = echo ] ; then
+		printf '%s' /dev/stdin
+	else
+		[ "$indexName" != "${rigFailIndex:-}" ] || { fixRows "$indexName" | "$@" ; return 1 ; }
+		fixRows "$indexName" | "$@"
+	fi
 }
 
 runBuilder(){
@@ -230,6 +244,30 @@ for csvName in users.csv users.sshkeys.csv users.aliases.csv teams.members.csv ;
 	fi
 done
 if [ -f "$outDir/users.csv.generated" ] ; then checkOk "the generated list is marked" ; else checkFail "the generated list is marked" ; fi
+
+: > "$fixRoot/index-reads"
+if runBuilder && ! grep -q ' cat$' "$fixRoot/index-reads" ; then checkOk "no index is copied through cat" ; else checkFail "no index is copied through cat" ; cat "$fixRoot/index-reads" ; fi
+
+# two projects and no cache: each turn reads every index again
+fixBuild
+mkdir -p "$fixRoot/source/fx/instances/setup.instance-more.fx.test"
+cp "$fixRoot/source/fx/instances/setup.instance-forge.fx.test/project.inf" "$fixRoot/source/fx/instances/setup.instance-more.fx.test/"
+rigNoCache=1
+if runBuilder ; then checkOk "builder runs with no cache" ; else checkFail "builder runs with no cache" ; cat "$fixRoot/builder.log" ; fi
+rigNoCache=
+for projectDir in "$outDir" "$fixRoot/export/fx/instances/setup.instance-more.fx.test" ; do
+	for csvName in users.csv users.sshkeys.csv users.aliases.csv teams.members.csv ; do
+		if cmp -s "$fixRoot/expected/$csvName" "$projectDir/$csvName" ; then
+			checkOk "no cache, ${projectDir##*/}: $csvName matches byte for byte"
+		else
+			checkFail "no cache, ${projectDir##*/}: $csvName matches byte for byte"
+		fi
+	done
+done
+
+rigNoCache=1 rigFailIndex=--index-provides
+if runBuilder ; then checkFail "with no cache a failed index stops the build" ; else checkOk "with no cache a failed index stops the build" ; fi
+rigNoCache= rigFailIndex=
 
 # each broken fixture must be refused, with the reason named and no CSV written
 for checkRow in \
