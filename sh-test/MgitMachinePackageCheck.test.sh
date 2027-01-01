@@ -71,7 +71,7 @@ rigAssert "the install fragment installs Forgejo from the package set" \
 	"$( LC_ALL=C grep -c 'pkg install -y git www/forgejo-lts' "$rigPrj/host/install/common-mgit.install.txt" 2> /dev/null )" 1
 rigAssert "the os-commands stand, each executable" \
 	"$( LC_ALL=C ls -l "$rigPrj/data/os-commands" 2> /dev/null | LC_ALL=C awk '$1 ~ /^-rwx/ { print $NF ; }' | LC_ALL=C sort | tr '\n' ' ' )" \
-	"forgejo-accounts forgejo-ini-set forgejo-rst forgejo-rst-setup forgejo-rst.sh forgejo-seed mgit-repo-create mgit-repo-key "
+	"forgejo-accounts forgejo-ini-set forgejo-rst forgejo-rst-setup forgejo-rst.sh forgejo-seed mgit-repo-create mgit-repo-delete mgit-repo-key "
 rigAssert "every shell file of the body parses under /bin/sh and under dash" \
 	"$( for rigF in "$rigPrj/host/install/common-mgit.install.txt" "$rigPrj/host/install/common-mgit.restart.txt" "$rigPrj/data/os-commands/forgejo-rst" "$rigPrj/data/os-commands/forgejo-rst-setup" "$rigPrj/data/os-commands/forgejo-rst.sh" ; do
 		/bin/sh -n "$rigF" 2> /dev/null && /bin/dash -n "$rigF" 2> /dev/null && echo ok || echo "bad:${rigF##*/}" ; done | LC_ALL=C sort -u | tr '\n' ' ' )" "ok "

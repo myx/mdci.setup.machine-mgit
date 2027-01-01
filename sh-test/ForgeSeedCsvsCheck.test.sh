@@ -35,7 +35,6 @@ fixBuild(){
 		Name: setup.instance-forge.fx.test
 		Requires: \
 			client.deploy-fx \
-			accounts/group.fx-admins \
 			accounts/user.fx-robot:readers \
 
 		Declares: \
@@ -45,6 +44,16 @@ fixBuild(){
 			image-prepare:forge-seed-csvs:team:acl-admins:accounts/group.fx-admins \
 			image-prepare:forge-seed-csvs:team:acl-developers:accounts/group.fx-infra \
 			image-prepare:forge-seed-csvs:team:acl-developers:accounts/group.fx-devel \
+
+	EOF
+	fixProject fx/packages/client.deploy-fx <<-'EOF'
+		Name: client.deploy-fx
+		Requires: \
+			accounts/group.fx-admins:admins \
+			accounts/user.fx-outsider:admins \
+
+		Provides: \
+			client.deploy-fx \
 
 	EOF
 	fixProject fx/accounts/group.fx-admins <<-'EOF'
@@ -135,7 +144,7 @@ fixBuild(){
 			install-user-ssh-key:keys/robot/key.pub \
 
 	EOF
-	# nobody requires this one
+	# reached only through client.deploy-fx
 	fixProject fx/accounts/user.fx-outsider <<-'EOF'
 		Name: user.fx-outsider
 		Provides: \
@@ -208,6 +217,7 @@ cat > "$fixRoot/expected/users.csv" <<-'EOF'
 	bravo,Boris Van Bravo,b.bravo@fx.test,false,1002
 	c.charlie,Carl Charlie,c.charlie@fx.test,false,null
 	fx-bot,Fx Robot,fx-bot@fx.test,false,null,readers
+	outsider,Olga Outsider,outsider@fx.test,true,null
 EOF
 cat > "$fixRoot/expected/users.sshkeys.csv" <<-'EOF'
 	username,key
@@ -226,6 +236,7 @@ cat > "$fixRoot/expected/teams.members.csv" <<-'EOF'
 	acl-developers,c.charlie
 	maintainers,a.alpha
 	maintainers,fx-bot
+	maintainers,outsider
 EOF
 
 cat > "$fixRoot/expected/users.aliases.csv" <<-'EOF'

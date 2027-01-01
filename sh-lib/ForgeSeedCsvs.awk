@@ -10,19 +10,24 @@ function refuse(refuseText) {
 	exit 1
 }
 
-# every account project behind one accounts/ value; a ":tag" marks the projects the value names
-function collectAccounts(startValue, foundSet,    queueList, queueHead, queueTail, partList, partCount, partNo, reqValue, reqNo, ownerName) {
+# every account project behind one requirement value, including through non-account requirements; a ":tag" marks the projects the value names
+function collectAccounts(startValue, foundSet,    queueList, queueHead, queueTail, partList, partCount, partNo, reqValue, reqName, reqNo, ownerName) {
 	queueList[queueTail = 1] = startValue
 	for (queueHead = 1 ; queueHead <= queueTail ; queueHead++) {
 		reqValue = queueList[queueHead]
-		if (index(reqValue, "accounts/") != 1) continue
-		split(reqValue, partList, ":")
-		if (!(partList[1] in providerList)) refuse("no project provides " partList[1])
-		partCount = split(providerList[partList[1]], partList, " ")
+		reqName = reqValue
+		sub(/:.*/, "", reqName)
+		if (!(reqName in providerList)) {
+			if (index(reqValue, "accounts/") == 1) refuse("no project provides " reqName)
+			continue
+		}
+		partCount = split(providerList[reqName], partList, " ")
 		for (partNo = 1 ; partNo <= partCount ; partNo++) {
 			ownerName = partList[partNo]
-			if (reqValue ~ /:admins(:|$)/) taggedAdmin[ownerName] = 1
-			if (reqValue ~ /:readers(:|$)/) taggedReader[ownerName] = 1
+			if (index(reqValue, "accounts/") == 1) {
+				if (reqValue ~ /:admins(:|$)/) taggedAdmin[ownerName] = 1
+				if (reqValue ~ /:readers(:|$)/) taggedReader[ownerName] = 1
+			}
 			if (ownerName in foundSet) continue
 			foundSet[ownerName] = 1
 			for (reqNo = 1 ; reqNo <= requireCount[ownerName] ; reqNo++) queueList[++queueTail] = requireValue[ownerName, reqNo]
@@ -57,7 +62,7 @@ FILENAME == ARGV[1] {
 }
 
 FILENAME == ARGV[2] {
-	if (index($2, "accounts/") == 1) providerList[$2] = providerList[$2] " " $1
+	providerList[$2] = providerList[$2] " " $1
 	if (index($2, "install-user-") == 1 && (colonAt = index($2, ":"))) {
 		lineName = substr($2, 1, colonAt - 1)
 		lineText[$1, lineName, ++lineCount[$1, lineName]] = substr($2, colonAt + 1)
