@@ -54,7 +54,7 @@ The heading is the stale wording: the pair comes from the deploy client, not the
 
 With the mark in the seed data folder, `forgejo-seed` leaves out the lists `forgejo-accounts` writes from the host accounts.
 
-The forge users are the account projects behind the forge project's `accounts/` requirements and behind its `image-prepare:forge-seed-csvs:users:accounts/<name>` declarations, groups followed. A declared user gets no host account. A project with an `mdci-account:username` line is one user. The lines stand in `Declares`. Where a project has none, its `install-user-` lines in `Provides` are read. A project that has both forms with different values is refused.
+The forge users are the account projects reached by the forge project's requirements—including through non-account projects such as `client.deploy-*`—and behind its `image-prepare:forge-seed-csvs:users:accounts/<name>` declarations, groups and dependencies followed. A declared user gets no host account. A project with an `mdci-account:username` line is one user. The lines stand in `Declares`. Where a project has none, its `install-user-` lines in `Provides` are read. A project that has both forms with different values is refused.
 
 | `Declares` line of the user project | CSV column | rule |
 | --- | --- | --- |
@@ -66,10 +66,10 @@ The forge users are the account projects behind the forge project's `accounts/` 
 | `mdci-account:email-alias:<address>` | `users.aliases.csv` `email` | any number, a further address of the user; an address declared twice is refused; the seed adds it and never removes one |
 
 - A key with no comment takes the login as its comment. Where two keys of one user share the first word of the comment, each gets `:<key file name>` after that word.
-- `is_admin` is `true` for an account required with the `:admins` tag anywhere in the forge's own account requirements and declarations.
+- `is_admin` is `true` for an account required with the `:admins` tag anywhere in the requirements that reach the forge project.
 - A sixth column `readers` is written for an account required with the `:readers` tag, and left out otherwise.
 - `image-prepare:forge-seed-csvs:team:<team>:accounts/<name>` in `Declares` puts the users behind `accounts/<name>` in `<team>`. Lines naming one team add up. A team holds only forge users.
-- Every account behind the forge project’s own `accounts/` requirements is a member of `maintainers`. A declared user is not, unless a team line names it.
+- Every account reached by the forge project's requirements is a member of `maintainers`. A declared user is not, unless a team line names it.
 - Rows are sorted by login, then keys in line order, and teams by name.
 - A missing key file, a line that is no public key, a missing name or mail line, a comma, quote or backslash in a value, two accounts under one login, two keys of one user under one title, or an unprovided `accounts/` value stops the build, with no CSV of that forge written.
 
